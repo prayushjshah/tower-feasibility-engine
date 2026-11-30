@@ -1,0 +1,1830 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Method · Tower Feasibility Engine</title>
+<meta name="description" content="How the Tower Feasibility Engine was reverse-engineered from a completed feasibility study, and how it generates, scores and exports schemes.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23c9463d'/%3E%3Cpath d='M9 26V12h5V8h5v4h4v14z' fill='%23fff'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Condensed:wght@600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+:root{--bg:#f4f5f3;--paper:#fff;--ink:#171c20;--muted:#59646a;--line:#d5dad7;--faint:#e9ecea;--accent:#2c4f86;--mark:#c9463d;
+  --f-display:"IBM Plex Sans Condensed","Arial Narrow",Arial,sans-serif;--f-body:"IBM Plex Sans",system-ui,sans-serif;--f-mono:"IBM Plex Mono",ui-monospace,Consolas,monospace;color-scheme:light}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg:#111518;--paper:#181d21;--ink:#e6ebe8;--muted:#9aa6ab;--line:#2f3a3d;--faint:#20272a;--accent:#8fb1e6;--mark:#ef8a7f;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#111518;--paper:#181d21;--ink:#e6ebe8;--muted:#9aa6ab;--line:#2f3a3d;--faint:#20272a;--accent:#8fb1e6;--mark:#ef8a7f;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 var(--f-body)}
+a{color:var(--accent)}
+.bar{position:sticky;top:0;z-index:5;background:var(--paper);border-bottom:1px solid var(--line);padding:10px 24px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;font-size:14px}
+.bar a{text-decoration:none;font-weight:600}
+.layout{max-width:1180px;margin:0 auto;padding:32px 24px 80px;display:grid;grid-template-columns:240px minmax(0,1fr);gap:48px}
+@media (max-width:900px){.layout{grid-template-columns:minmax(0,1fr);padding-inline:16px} nav.toc{position:static!important;max-height:none!important}}
+nav.toc{position:sticky;top:64px;align-self:start;max-height:calc(100vh - 90px);overflow:auto;font-size:13.5px}
+nav.toc ul{list-style:none;margin:0;padding:0} nav.toc li{margin:5px 0} nav.toc ul ul{display:none}
+nav.toc a{color:var(--muted);text-decoration:none} nav.toc a:hover{color:var(--ink)}
+article{min-width:0;max-width:78ch}
+h1,h2,h3{font-family:var(--f-display);text-wrap:balance;line-height:1.15}
+h1{font-size:clamp(32px,4.5vw,48px);margin:0 0 4px}
+h3:first-of-type{color:var(--muted);font-family:var(--f-body);font-weight:500;font-size:18px}
+h2{font-size:30px;margin:56px 0 12px;padding-top:12px;border-top:2px solid var(--mark)}
+h3{font-size:21px;margin:32px 0 8px}
+table{border-collapse:collapse;width:100%;font-size:14px;display:block;overflow-x:auto;margin:16px 0}
+th,td{border-bottom:1px solid var(--faint);padding:7px 10px;text-align:left;vertical-align:top}
+th{font:500 12px var(--f-mono);letter-spacing:.05em;text-transform:uppercase;color:var(--muted);border-bottom:1px solid var(--line)}
+code{font-family:var(--f-mono);font-size:.88em;background:var(--faint);padding:1px 5px;border-radius:4px}
+pre{background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:14px 16px;overflow-x:auto;font-size:13px;line-height:1.5}
+pre code{background:none;padding:0}
+hr{border:0;border-top:1px solid var(--line);margin:40px 0}
+.intro{background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:16px 20px;color:var(--muted);font-size:15px;margin-bottom:28px}
+</style>
+</head>
+<body>
+<div class="bar"><a href="index.html">&larr; Product overview</a><a href="app.html">Open the live demo &rarr;</a></div>
+<div class="layout">
+<nav class="toc" aria-label="Contents"><p style="font:500 12px var(--f-mono);letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin:0 0 8px">Contents</p><div class="toc">
+<ul>
+<li><a href="#parametric-commercial-building-generator">Parametric Commercial-Building Generator</a><ul>
+<li><a href="#1-executive-summary">1. Executive summary</a></li>
+<li><a href="#2-what-the-reference-study-actually-contains">2. What the reference study actually contains</a></li>
+<li><a href="#3-reverse-engineered-design-decisions">3. Reverse-engineered design decisions</a></li>
+<li><a href="#4-inferred-design-principles">4. Inferred design principles</a></li>
+<li><a href="#5-parameter-taxonomy">5. Parameter taxonomy</a></li>
+<li><a href="#6-mathematical-relationships">6. Mathematical relationships</a></li>
+<li><a href="#7-deterministic-generation-algorithm">7. Deterministic generation algorithm</a></li>
+<li><a href="#8-pseudocode-core-engine">8. Pseudocode (core engine)</a></li>
+<li><a href="#9-dxf-processing-pipeline">9. DXF-processing pipeline</a></li>
+<li><a href="#10-web-app-ux-architecture">10. Web-app UX architecture</a></li>
+<li><a href="#11-optimisation-and-heuristic-framework">11. Optimisation and heuristic framework</a></li>
+<li><a href="#12-scatter-plot-and-pareto-exploration">12. Scatter-plot and Pareto exploration</a></li>
+<li><a href="#13-scoring-and-validation">13. Scoring and validation</a></li>
+<li><a href="#14-recommended-technology-stack">14. Recommended technology stack</a></li>
+<li><a href="#15-data-structures-and-api">15. Data structures and API</a></li>
+<li><a href="#16-implementation-roadmap">16. Implementation roadmap</a></li>
+<li><a href="#17-risks-ambiguities-and-assumptions">17. Risks, ambiguities and assumptions</a></li>
+<li><a href="#18-concrete-mvp-specification">18. Concrete MVP specification</a></li>
+</ul>
+</li>
+</ul>
+</div>
+</nav>
+<article>
+<p class="intro">This is the working specification the engine was built from. It records what was observed in the reference study, what was inferred, and which rules were confirmed by the project team. Client and plot names are withheld.</p>
+<h1 id="parametric-commercial-building-generator">Parametric Commercial-Building Generator</h1>
+<h3 id="reverse-engineered-from-a-completed-g29-feasibility-study-ono-urbantech-13-aug-2026">Reverse-engineered from <em>a completed G+29 feasibility study</em> (ON·O Urbantech, 13 Aug 2026)</h3>
+<p>Source: the reference study, 38 slides. All drawings are raster images, so every dimension below was read off the plans and cross-checked against the area tables in the reference study's text layer.</p>
+<p><strong>Evidence tags used throughout</strong></p>
+<table>
+<thead>
+<tr>
+<th>Tag</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>[O]</strong></td>
+<td>Observed: stated or measurable in the reference study</td>
+</tr>
+<tr>
+<td><strong>[I]</strong></td>
+<td>Inferred: a likely assumption behind a design move</td>
+</tr>
+<tr>
+<td><strong>[R]</strong></td>
+<td>Rule: can be encoded in the generator</td>
+</tr>
+<tr>
+<td><strong>[U]</strong></td>
+<td>Unknown: can't be established from the reference study; the note says what's needed</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="1-executive-summary">1. Executive summary</h2>
+<p>The reference scheme is a <strong>G+29 office tower on a 3-floor showroom podium over 4 basements</strong>, on a 6,753 m² corner plot at FSI 5.40. When you strip away its appearance, the proposal is the output of a short, clear chain of decisions:</p>
+<ol>
+<li><strong>Margins set the envelope.</strong> 12 m on all sides because the building exceeds 70 m [O].</li>
+<li><strong>The ground plane is a one-way loop.</strong> You enter from the 30 m road, drop off at the core, and exit to the ring-road service road. A 12 m / 6 m / 3 m drive ring fills the margins, and the common plot (10.56%) takes the leftover corner furthest from both roads [O/I].</li>
+<li><strong>A fixed core stack is placed at the back of the plate</strong>, away from the prime frontage. It holds 10 lifts, 2 stairs and large duct rooms, and it never changes from basement 4 to level 29 [O].</li>
+<li><strong>The plate is built from a single module.</strong> Units are 5.0 m wide, with depths of 14.0 m, then 11.9 m, then 9.45 m, arranged around a 2.7 m passage [O].</li>
+<li><strong>The height is fixed first, and plate depth is then tuned so total FSI lands on the permitted figure.</strong> The tower steps in three 9-floor tiers. Each step removes office depth but keeps the core, corridor, module and plate length fixed [O measured, I intent].</li>
+<li><strong>Refuge floors</strong> go on the floor nearest 24 m, then the floor nearest each +15 m step. Total refuge area must be at least 4% of FSI. There's a 2.1 m skip floor at mid-height. <strong>Car parking</strong> is required at 55% of FSI area ÷ 32 m² per car. Up to 40% of it can be two-wheelers, at 2.5 two-wheelers per car. 10% sits at grade and the rest below ground in stackers, across a basement that sits 3 m off the plot boundary [O + confirmed rules].</li>
+</ol>
+<p>That gives the generator its central idea: <strong>treat the building as a fixed vertical spine (core + shafts) with a variable-depth "leasable skin" of fixed-width modules, stacked in tiers, calibrated to exhaust FSI within the envelope.</strong> Everything else (drive loop, ramp, common plot, parking, refuge) is a site-plan solver that runs before the tower solver and constrains it.</p>
+<p>The biggest single lever in the reference is that <strong>~491 m² of "services &amp; ducts" per floor (25–33% of the gross plate) sits outside FSI.</strong> Ducts are never counted in FSI <strong>[confirmed]</strong>, so the generator should size shafts properly rather than squeeze them. The FSI-exempt set (ducts, refuge, terrace, skip floor) is a default rule-set entry, so other jurisdictions can override it.</p>
+<p><strong>Confirmed rules (from the project team, 30 Sep 2026)</strong> — these replace the earlier inferences:</p>
+<table>
+<thead>
+<tr>
+<th>Rule</th>
+<th>Value</th>
+<th>Check against reference</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Plot area</td>
+<td>6,753.00 m²</td>
+<td>–</td>
+</tr>
+<tr>
+<td>Ducts / services</td>
+<td>never counted in FSI</td>
+<td>✓ matches the area-statement identity</td>
+</tr>
+<tr>
+<td>Building height</td>
+<td>112.60 m (per section)</td>
+<td>Σ floor heights + skip = 111.90 m; the 0.70 m difference is carried as <code>h_allowance</code></td>
+</tr>
+<tr>
+<td>Refuge area</td>
+<td>Σ refuge ≥ 4% of FSI area, whole building (no floor-by-floor check)</td>
+<td>1,514.48 ≥ 1,460.37 ✓ (4.15%)</td>
+</tr>
+<tr>
+<td>Refuge placement</td>
+<td>first ≈ 24 m, then ideally every 15 m</td>
+<td>floors 6, 10, 14, 18, 22, 26 reproduced exactly (see §6.8)</td>
+</tr>
+<tr>
+<td>Car parking required</td>
+<td>⌈0.55 × FSI area / 32⌉</td>
+<td>⌈627.5⌉ = <strong>628</strong> required; 721 provided (+93) ✓</td>
+</tr>
+<tr>
+<td>Two-wheeler substitution</td>
+<td>up to 40% of required car parks may be two-wheelers, at 2.5 two-wheelers = 1 car</td>
+<td>min real cars = 628 − 251 = <strong>377</strong>; 721 provided ✓</td>
+</tr>
+<tr>
+<td>Ground-floor share</td>
+<td>10% of required car-equivalents at grade (same 40% substitution cap)</td>
+<td>63 required; 45 cars + min(76/2.5, 0.4 × 63) = 45 + 25.2 = <strong>70.2 ✓</strong></td>
+</tr>
+<tr>
+<td>Basement 04 height</td>
+<td>3.90 m</td>
+<td>basement depth = 5.4 + 4.5 + 4.5 + 3.9 = <strong>18.30 m</strong></td>
+</tr>
+<tr>
+<td>FSI tolerance</td>
+<td>±0.10 FSI accepted (5.30–5.50 → 35,790.9–37,141.5 m²)</td>
+<td>5.406 ✓, so the 43.04 m² overage is within tolerance</td>
+</tr>
+<tr>
+<td>Orientation</td>
+<td>respond to the relative context (roads, neighbours, frontage), not true north</td>
+<td>–</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="2-what-the-reference-study-actually-contains">2. What the reference study actually contains</h2>
+<table>
+<thead>
+<tr>
+<th>Slides</th>
+<th>Content</th>
+<th>Type</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1–3</td>
+<td>Cover, contents, "scheme in eight numbers"</td>
+<td>text</td>
+</tr>
+<tr>
+<td>5, 7, 8</td>
+<td>Brief, envelope parameters, programme stack</td>
+<td>text</td>
+</tr>
+<tr>
+<td>6</td>
+<td>the town-planning scheme plot sketch (the reference plot), road context</td>
+<td>raster</td>
+</tr>
+<tr>
+<td>10–18</td>
+<td>Ground, podium (01–02), 3 typical-tier plans, 3 refuge-floor plans, skip floor</td>
+<td>raster</td>
+</tr>
+<tr>
+<td>19–21</td>
+<td>Basements 01–02, 03, 04</td>
+<td>raster</td>
+</tr>
+<tr>
+<td>22</td>
+<td>Long section with tier heights</td>
+<td>raster</td>
+</tr>
+<tr>
+<td>24–29</td>
+<td>Floor-wise area statement, construction/parking table, efficiency, programme split</td>
+<td>text tables</td>
+</tr>
+<tr>
+<td>31–37</td>
+<td>Renders (tower, arrival porte-cochère)</td>
+<td>raster</td>
+</tr>
+</tbody>
+</table>
+<h3 id="21-headline-data-o">2.1 Headline data [O]</h3>
+<table>
+<thead>
+<tr>
+<th>Item</th>
+<th>Value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Plot area</td>
+<td>6,753.00 m² <strong>[confirmed]</strong> (the T.P. sketch's 6,797.00 m² is not the design figure)</td>
+</tr>
+<tr>
+<td>Zone</td>
+<td>C-2 commercial</td>
+</tr>
+<tr>
+<td>Frontages</td>
+<td>30.00 m road (W); the ring road 60 m + 12 m service road = 72 m RoW (S)</td>
+</tr>
+<tr>
+<td>Permissible FSI</td>
+<td>5.40 → 36,466.20 m²</td>
+</tr>
+<tr>
+<td>FSI used</td>
+<td>36,509.24 m² (5.406, +43.04 m², <strong>within the confirmed ±0.1 FSI tolerance</strong>)</td>
+</tr>
+<tr>
+<td>Ground coverage</td>
+<td>2,134.92 m² = 31.6%</td>
+</tr>
+<tr>
+<td>Common plot (COP)</td>
+<td>713.10 m² = 10.56%</td>
+</tr>
+<tr>
+<td>Margins</td>
+<td>12.00 m all sides ("as required above 70 m")</td>
+</tr>
+<tr>
+<td>Floors</td>
+<td>G + 29, skip floor (2.10 m) between 19 and 20</td>
+</tr>
+<tr>
+<td>Height</td>
+<td><strong>112.60 m [confirmed]</strong> (the text's 109.80 m omits the skip floor and 0.70 m allowance)</td>
+</tr>
+<tr>
+<td>Basements</td>
+<td>4, <strong>18.30 m [confirmed, B4 = 3.90 m]</strong> (the section's 18.90 m is superseded)</td>
+</tr>
+<tr>
+<td>Total construction</td>
+<td>71,497.32 m²</td>
+</tr>
+<tr>
+<td>Carpet</td>
+<td>28,324.72 m² (77.6% of FSI; 53.5% of gross plate)</td>
+</tr>
+<tr>
+<td>Parking</td>
+<td>721 cars (676 basement stacked + 45 surface), 1,338 two-wheelers</td>
+</tr>
+</tbody>
+</table>
+<h3 id="22-floor-typology-and-area-decomposition-o">2.2 Floor typology and area decomposition [O]</h3>
+<p>The area table follows two identities exactly. I checked every row:</p>
+<pre><code>FSI_area     = carpet + lift_lobby + walls
+floorplate   = FSI_area + services_ducts + terrace + refuge
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>Band</th>
+<th>Floors</th>
+<th>Plate (m²)</th>
+<th>FSI (m²)</th>
+<th>Carpet</th>
+<th>Lobby</th>
+<th>Ducts</th>
+<th>Carpet/FSI</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Ground</td>
+<td>G</td>
+<td>2,134.92</td>
+<td>1,890.00</td>
+<td>1,431.00</td>
+<td>309.00</td>
+<td>244.92</td>
+<td>75.7%</td>
+</tr>
+<tr>
+<td>Podium</td>
+<td>01–02</td>
+<td>2,007.93</td>
+<td>1,678.17</td>
+<td>1,222.50</td>
+<td>419.58</td>
+<td>329.76</td>
+<td>72.8%</td>
+</tr>
+<tr>
+<td>Tier A</td>
+<td>03–11</td>
+<td>1,928.47</td>
+<td>1,437.00</td>
+<td>1,163.81</td>
+<td>212.28</td>
+<td>491.47</td>
+<td><strong>81.0%</strong></td>
+</tr>
+<tr>
+<td>Tier B</td>
+<td>12–20</td>
+<td>1,705.17</td>
+<td>1,213.31</td>
+<td>962.25</td>
+<td>197.96</td>
+<td>491.86</td>
+<td><strong>79.3%</strong></td>
+</tr>
+<tr>
+<td>Tier C</td>
+<td>21–29</td>
+<td>1,484.04</td>
+<td>991.62</td>
+<td>748.51</td>
+<td>197.83</td>
+<td>492.42</td>
+<td><strong>75.5%</strong></td>
+</tr>
+</tbody>
+</table>
+<p>Refuge floors (06, 10 | 14, 18 | 22, 26) remove 342.87 / 249.62 / 164.75 m² from FSI and carpet. The first floor of each new tier (03, 12, 21) carries the terrace over the tier below.</p>
+<p>Tier FSI totals, each with 7 standard floors and 2 refuge floors: <strong>A 12,247.26 + B 10,420.55 + C 8,595.08 = 31,262.89</strong>, which matches the statement exactly. Adding the podium's 5,246.35 gives 36,509.24.</p>
+<h3 id="23-measured-geometry-o-read-from-plans-at-the-printed-020-m-scale">2.3 Measured geometry [O, read from plans at the printed 0–20 m scale]</h3>
+<table>
+<thead>
+<tr>
+<th>Element</th>
+<th>Dimension</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Site extents on the plans</td>
+<td>86.5 × 82.6 m bounding, one skewed edge, one filleted corner</td>
+</tr>
+<tr>
+<td>Ground: showroom bar on the prime face</td>
+<td>19.7 m deep × 53.8 m long</td>
+</tr>
+<tr>
+<td>Ground: north drive / east drive / south drive</td>
+<td>12.0 / 6.0 (+ 24 bays in a 12 m strip) / 3.0 + 3.0 m</td>
+</tr>
+<tr>
+<td>Ground: forecourt setback on the entry road</td>
+<td>17.8 m (45 surface bays + 28 2W + planters)</td>
+</tr>
+<tr>
+<td>Ramp</td>
+<td>7.0 m wide, 35.5 m run to B1 (5.4 m drop → average 1:6.6 incl. landing)</td>
+</tr>
+<tr>
+<td>Drop-off</td>
+<td>54'-10" × 25'-3" (16.7 × 7.7 m) against the core</td>
+</tr>
+<tr>
+<td>Core ("lift &amp; stair core")</td>
+<td>173.14 m², 10 lifts @ 2.6 × 2.3 m + 2 stairs + 2 ducts, internal foyer</td>
+</tr>
+<tr>
+<td>Passage</td>
+<td>2.7 m wide, L-shaped, wrapping the core</td>
+</tr>
+<tr>
+<td>Typical plate, Tier A</td>
+<td>44.6 × 51.1 m overall, 34.1 m north wing, 19.8 m south wing</td>
+</tr>
+<tr>
+<td>Tier B</td>
+<td>44.6 × 51.1 m, 31.4 m north wing, 17.1 m south wing</td>
+</tr>
+<tr>
+<td>Tier C</td>
+<td>42.5 × 51.1 m, 27.2 m north wing, 15.0 m south wing</td>
+</tr>
+<tr>
+<td>Office module width</td>
+<td><strong>16'-5" = 5.00 m</strong> in every tier and in the showrooms</td>
+</tr>
+<tr>
+<td>Office module depth</td>
+<td><strong>46'-1" = 14.0 m → 39'-2" = 11.9 m → 31'-0" = 9.45 m</strong></td>
+</tr>
+<tr>
+<td>Showroom module</td>
+<td>54'-11" × 16'-5" = 16.7 × 5.0 m</td>
+</tr>
+<tr>
+<td>Basement slab</td>
+<td>4,627.26 m² (68.5% of plot), 3.0 m off the boundary, 71.7 × 68.4 m</td>
+</tr>
+<tr>
+<td>Basement aisles</td>
+<td>6.2–7.7 m, typically 6.3 m</td>
+</tr>
+<tr>
+<td>Floor-to-floor</td>
+<td>G 4.50, podium 4.05, office 3.60, skip 2.10, B1 5.40, B2–B3 4.50, B4 3.90</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="3-reverse-engineered-design-decisions">3. Reverse-engineered design decisions</h2>
+<p>Each decision gets four lines: observed fact, likely assumption, encodable rule, and what's unknown.</p>
+<h3 id="31-site-geometry">3.1 Site geometry</h3>
+<ul>
+<li><strong>[O]</strong> Irregular quadrilateral corner plot with a filleted corner at the road junction (≈9.75 m tangents on the T.P. sketch).</li>
+<li><strong>[O, confirmed]</strong> The building is aligned to its relative context (the roads and plot edges), not to true north. The plans rotate the plot so its edges read orthogonally.</li>
+<li><strong>[R]</strong> <code>building_axis = direction(prime_road_edge)</code>, falling back to the longest road edge. The orthogonal site frame is derived from that edge. Every placement rule (entry, core, COP, frontage) is expressed in terms of edge roles (prime road, secondary road, neighbour), never compass directions.</li>
+</ul>
+<h3 id="32-setbacks-and-buildable-envelope">3.2 Setbacks and buildable envelope</h3>
+<ul>
+<li><strong>[O]</strong> 12 m on all four sides, justified by height &gt; 70 m.</li>
+<li><strong>[I]</strong> The margin is a step function of height and is applied uniformly, including on the non-road edges.</li>
+<li><strong>[R]</strong> <code>margin_e = f_margin(H_building, road_width_e, edge_type_e)</code>, with <code>envelope = inset(site, margin_e per edge)</code>. Because H depends on the margin and the margin on H, the generator must iterate: pick a height band → margins → envelope → check that the resulting H stays inside the band.</li>
+<li><strong>[U]</strong> The full margin table (heights below 70 m, road-width-dependent front margins). Needs the applicable GDCR table as a user-supplied rule set.</li>
+</ul>
+<h3 id="33-access-and-entry">3.3 Access and entry</h3>
+<ul>
+<li><strong>[O]</strong> A single ENTRY from the 30 m road at the corner furthest from the junction, and an EXIT onto the service road. There's no direct access onto the 60 m ring road carriageway.</li>
+<li><strong>[I]</strong> Access avoids the junction and the high-speed arterial and uses the service road. One-way flow keeps the drop-off, ramp and fire loop from conflicting.</li>
+<li><strong>[R]</strong></li>
+<li>Entry point = the point on an eligible road edge that maximises distance from the junction, subject to <code>d ≥ d_junction_min</code>.</li>
+<li>The exit goes on a <em>different</em> eligible edge when one exists.</li>
+<li>Arterials over a threshold width only count as access if they have a service road.</li>
+<li><strong>[U]</strong> The junction clearance distance and the local rules on access from service roads.</li>
+</ul>
+<h3 id="34-drive-loop-fire-access-and-the-common-plot">3.4 Drive loop, fire access and the common plot</h3>
+<ul>
+<li><strong>[O]</strong> Drive widths inside the margin ring are 12 m (rear), 6 m (prime road side, plus a parking strip), 3 m + 3 m (entry road side). The COP (713.10 m²) is a quarter-rounded block in the corner opposite both roads.</li>
+<li><strong>[I]</strong> The margin ring doubles as the fire-tender loop and circulation. The COP takes the corner no vehicle needs, the "dead corner" of the loop.</li>
+<li><strong>[R]</strong></li>
+<li><code>margin_ring = site − envelope</code></li>
+<li><code>fire_loop = centreline ring at offset (margin/2)</code> with a minimum width.</li>
+<li><code>COP = largest_rect_or_fillet(site_corner with min traffic-exposure) ≥ cop_ratio × A_site</code></li>
+<li><strong>[U]</strong> Whether a 3 m drive meets fire-tender requirements (it's narrower than the 6 m on the other side). The COP's minimum dimension and shape rules.</li>
+</ul>
+<h3 id="35-parking-strategy">3.5 Parking strategy</h3>
+<ul>
+<li><strong>[O]</strong> Almost all parking is in the basement. B1–B3 use stackers (2 cars per bay), B4 is two-wheelers only, and there are 45 surface bays + 76 2W in the margins.</li>
+<li>Basement footprint = site inset by 3 m.</li>
+<li>Density: ≈19.0 m² gross per car with stackers, ≈4.8 m² per 2W.</li>
+<li>721 cars ≈ 1.97 per 100 m² FSI.</li>
+<li><strong>[Confirmed rule]</strong> Required car parks = ⌈0.55 × FSI area / 32⌉.</li>
+<li>Up to 40% of them may be met by two-wheelers, at 2.5 two-wheelers per car park.</li>
+<li>10% of the requirement sits at grade.</li>
+<li><strong>Reference:</strong> 628 required.</li>
+<li>Minimum real cars: 377. Maximum two-wheeler credit: 251 car-equivalents (628 two-wheelers).</li>
+<li>Provided: 721 cars + 1,338 two-wheelers. That's +344 real cars over the minimum; the two-wheeler credit is capped at 251. ✓</li>
+<li>Ground: 45 cars + 76 two-wheelers. Credit is min(30.4, 25.2) = 25.2, so the ground has 70.2 against 63 required ✓.</li>
+<li>The reference over-provides heavily in the basements.</li>
+<li><strong>[I]</strong> The basement count was chosen as the smallest number of levels that meets demand, with stackers used "where the count demands it" (brief, slide 5).</li>
+<li><strong>[R]</strong></li>
+<li><code>demand_total = ceil(0.55 · FSI / 32)</code> car-equivalents (ECS)</li>
+<li><code>ecs(cars, tw, req) = cars + min(tw / 2.5, 0.40 · req)</code></li>
+<li><code>min_cars = req − floor(0.40 · req)</code></li>
+<li><code>demand_ground = ceil(0.10 · demand_total)</code>, checked with the same <code>ecs()</code> on the ground zone</li>
+<li><code>demand_bsmt = demand_total − ecs_ground_provided</code></li>
+<li>The car / two-wheeler split is an <strong>optimisation variable</strong>. 2.5 two-wheelers take about 12 m², against about 19 m² for a stacked car or 32 m² for a single car. So substituting up to the 40% cap is the area-efficient default, and the optimiser can trade it against market preference for cars.</li>
+<li><code>n_basements = min k : Σ capacity(level_i, system_i) ≥ demand_bsmt</code></li>
+<li>Stack levels get 4.5 m floor-to-floor, 2W levels 3.9 m, and the ramp-entry level 5.4 m.</li>
+</ul>
+<h3 id="36-footprint-podium-and-tower">3.6 Footprint, podium and tower</h3>
+<ul>
+<li><strong>[O]</strong> The podium fills most of the envelope's usable part (coverage 31.6%). The tower shares the core and the long prime-face bar with the podium.</li>
+<li><strong>[I]</strong> The podium footprint is limited by the drive loop and ramp, not by a coverage cap.</li>
+<li><strong>[R]</strong> <code>podium = envelope − ramp_zone − drop_off_zone − loop_clearances</code>. The tower sits within the podium, with terraces where it steps.</li>
+<li><strong>[U]</strong> Any max-coverage rule, and podium-specific margins.</li>
+</ul>
+<h3 id="37-farfsi-floors-plate">3.7 FAR/FSI → floors → plate</h3>
+<ul>
+<li><strong>[O]</strong> The three tiers are exactly 9 floors each, and total FSI overshoots by 43 m² (≈0.6 of one module). That's accepted, because ±0.1 FSI (±675 m² here) is allowed [confirmed].</li>
+<li><strong>[I]</strong> The designers fixed G+29 (a height band chosen to stay near 110 m) and then <strong>shaved module depth tier by tier</strong> until FSI landed on the cap. The overshoot is residual rounding, since module depths snap to feet-and-inches.</li>
+<li><strong>[R]</strong> See §6.3. This is the core calibration equation.</li>
+<li><strong>[U]</strong> Why 29 floors specifically. It could be an airport-height NOC, a fire-rules band, market positioning or the client brief.</li>
+</ul>
+<h3 id="38-core-and-circulation">3.8 Core and circulation</h3>
+<ul>
+<li><strong>[O]</strong></li>
+<li>The core is 173.14 m² plus lobby. It's placed towards the plate's rear and inner corner, with 10 lifts in two facing banks and 2 stairs side by side.</li>
+<li>A 2.7 m passage runs along the core and down the length of the prime bar.</li>
+<li>The ground floor adds a podium-only lift and stair.</li>
+<li><strong>[I]</strong> Lift count is sized to the tower's total floor area: ≈3,130 m² FSI per lift, ≈245 occupants per lift at 10 m² per person.</li>
+<li><strong>[R]</strong> <code>n_lifts = ceil(A_tower_FSI / a_per_lift)</code>. The core dimensions follow from the lift bank and stair modules. The core never changes between tiers, and every stepped plate must contain it.</li>
+</ul>
+<h3 id="39-structural-grid-and-modules">3.9 Structural grid and modules</h3>
+<ul>
+<li><strong>[O]</strong> A universal 5.0 m unit width. The column grid itself isn't drawn.</li>
+<li><strong>[I]</strong> 5.0 m is the leasing module, and the columns probably fall at 10 m (2 modules) or at party walls. The depth steps of 14.0 → 11.9 → 9.45 m are ≈15% and ≈21% reductions.</li>
+<li><strong>[R]</strong> <code>unit_width = module_w</code> (default 5.0). The column grid is <code>k × module_w</code> with k ∈ {1, 2}. Tier depths come from a constrained discrete set.</li>
+<li><strong>[U]</strong> Column sizes, transfer structure at tier steps, and the slab system. Needs a structural input or assumptions.</li>
+</ul>
+<h3 id="310-retail-and-commercial-planning">3.10 Retail and commercial planning</h3>
+<ul>
+<li><strong>[O]</strong> 15–16 showrooms per podium floor, 5.0 m frontage × 16.7 m depth, lining both road faces. Offices face the ring road with their long façade.</li>
+<li><strong>[I]</strong> Frontage is the scarcest resource, so units are narrow and deep on roads. The core is pushed away from the prime road.</li>
+<li><strong>[R]</strong></li>
+<li><code>units_on_edge = floor(usable_frontage / module_w)</code></li>
+<li>The core is placed to maximise <code>Σ (frontage length × edge_value)</code> for the leasable perimeter.</li>
+</ul>
+<h3 id="311-refuge-skip-floor-life-safety">3.11 Refuge, skip floor, life-safety</h3>
+<ul>
+<li><strong>[O]</strong> Refuge on floors 6, 10, 14, 18, 22 and 26, at levels 23.4 / 37.8 / 52.2 / 66.6 / 83.1 / 97.5 m. The skip floor is a 2.1 m services level with no FSI.</li>
+<li><strong>[Confirmed rule]</strong> Total refuge ≥ 4% of FSI area, cumulatively. The first refuge is at ≈24 m, then ideally every 15 m.</li>
+<li><strong>[R]</strong> Placement is by <em>nearest-target</em> search, not a fixed floor period:</li>
+<li>The first refuge goes on the floor whose level is nearest 24 m.</li>
+<li>Each next refuge goes on the floor nearest (previous level + 15 m).</li>
+<li>Stop when the top floor is &lt; 15 m above the last refuge.</li>
+<li>This reproduces all six reference floors. Floor 22 is chosen over 21 because the skip floor pushes the levels up, so the 18→22 spacing is 16.5 m. That's why the rule is "ideally", not a hard maximum.</li>
+<li>Area: <code>refuge_i = 0.04 × FSI(floors served by refuge i)</code>, with the check <code>Σ refuge ≥ 0.04 × FSI_total</code>. The reference has 342.87 / 249.62 / 164.75 per tier, which falls with plate size.</li>
+<li><strong>[U]</strong> Why the skip floor sits between 19 and 20.</li>
+</ul>
+<h3 id="312-orientation-and-context">3.12 Orientation and context</h3>
+<ul>
+<li><strong>[Confirmed]</strong> The building responds to its relative context, not to global alignment. The prime road gets the long leasable façade, the secondary road gets the entry and forecourt, and the neighbour edges get the drive loop, ramp and common plot.</li>
+<li><strong>[R]</strong> Each site edge gets a role and a value: <code>prime_road &gt; secondary_road &gt; service_road &gt; neighbour</code>. Core, entry, COP and frontage rules read those roles.</li>
+<li>True north is an <strong>optional</strong> input. When it's given, solar and daylight metrics are added to the score, but they never drive placement.</li>
+</ul>
+<h3 id="313-massing">3.13 Massing</h3>
+<ul>
+<li><strong>[O]</strong> Three stepped tiers of 9 floors, with terraces on the setback faces, and refuge recesses that read as dark notches in the renders. There's a porte-cochère at the drop-off.</li>
+<li><strong>[R]</strong></li>
+<li><code>tier_breaks = equal partition of office floors into n_tiers</code></li>
+<li>Each tier's depth is smaller than or equal to the one below.</li>
+<li>The step is applied to the non-core-side faces.</li>
+</ul>
+<h3 id="314-efficiency-metrics-derived-o">3.14 Efficiency metrics (derived) [O]</h3>
+<ul>
+<li>Carpet/FSI falls from 81.0% (A) to 75.5% (C). <strong>A fixed core on a shrinking plate is a measurable efficiency penalty of about 5.5 points.</strong></li>
+<li>Ducts rise from 25.5% to 33.2% of the gross plate, because the shafts are fixed.</li>
+<li>Construction/FSI = 1.96. Basements are 25.9% of construction.</li>
+</ul>
+<hr />
+<h2 id="4-inferred-design-principles">4. Inferred design principles</h2>
+<ol>
+<li><strong>Envelope first, then flow, then form.</strong> The site solver (margins, loop, ramp, COP) runs before any tower geometry.</li>
+<li><strong>The spine is invariant.</strong> Core, shafts and passage are identical in every floor and tier. Only the leasable skin varies.</li>
+<li><strong>Leasable area is built from modules</strong>, a fixed width with a variable depth. Plate area is therefore a function of depth.</li>
+<li><strong>Height is chosen first, FSI is exhausted by plate calibration</strong>, and stepping is the calibration device.</li>
+<li><strong>Frontage is valued.</strong> Long faces go to the prime road, the core goes to the back, and the COP takes the least valuable corner.</li>
+<li><strong>Vehicles stay out of sight.</strong> Everything goes below ground except a thin forecourt, and the ramp mouth sits next to the entry so basement traffic never crosses the drop-off.</li>
+<li><strong>Life-safety repeats on a fixed rhythm</strong>, as a floor period, not by bespoke placement.</li>
+<li><strong>Area categories drive feasibility.</strong> The design deliberately moves area into non-FSI categories (ducts, refuge, terraces, skip floor) to raise gross construction per FSI.</li>
+</ol>
+<hr />
+<h2 id="5-parameter-taxonomy">5. Parameter taxonomy</h2>
+<p>Column key:
+- <strong>Ctl:</strong> U = user-controlled, A = auto-calculated, D = derived, H = hard constraint, S = soft constraint, O = optimisation variable
+- <strong>Ref:</strong> the value calibrated from the reference</p>
+<h3 id="a-site-inputs">A. Site inputs</h3>
+<table>
+<thead>
+<tr>
+<th>Param</th>
+<th>Ctl</th>
+<th>Ref</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>site_polygon</code></td>
+<td>U (DXF)</td>
+<td>6,753 m²</td>
+<td>must be closed and valid</td>
+</tr>
+<tr>
+<td><code>road_edges[]</code> {edge_id, width, type}</td>
+<td>U/A</td>
+<td>30 m; 60+12 m</td>
+<td>auto-detected, user-confirmed</td>
+</tr>
+<tr>
+<td><code>junction_points</code></td>
+<td>A</td>
+<td>1 (filleted)</td>
+<td>intersections of road edges</td>
+</tr>
+<tr>
+<td><code>edge_roles</code></td>
+<td>A→U confirm</td>
+<td>prime = ring-road service road; secondary = 30 m road</td>
+<td>drives all placement</td>
+</tr>
+<tr>
+<td><code>north_vector</code></td>
+<td>U (optional)</td>
+<td>not used</td>
+<td>only for optional solar scoring</td>
+</tr>
+<tr>
+<td><code>neighbour_edges[]</code></td>
+<td>A</td>
+<td>2</td>
+<td>edges that aren't road</td>
+</tr>
+<tr>
+<td><code>easements[]</code>, <code>no_build_zones[]</code></td>
+<td>U</td>
+<td>none</td>
+<td>subtracted from the envelope</td>
+</tr>
+<tr>
+<td><code>topography</code></td>
+<td>U</td>
+<td>flat</td>
+<td>optional, affects basement depth</td>
+</tr>
+</tbody>
+</table>
+<h3 id="b-regulatory-parameters-a-rule-set-file-per-jurisdiction">B. Regulatory parameters (a rule-set file per jurisdiction)</h3>
+<table>
+<thead>
+<tr>
+<th>Param</th>
+<th>Ctl</th>
+<th>Ref</th>
+<th>Range</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>fsi_max</code></td>
+<td>U/H</td>
+<td>5.40</td>
+<td>0.5–10</td>
+</tr>
+<tr>
+<td><code>fsi_tol</code></td>
+<td>U/H</td>
+<td><strong>±0.10</strong> [confirmed]</td>
+<td>0–0.2</td>
+</tr>
+<tr>
+<td><code>ground_coverage_max</code></td>
+<td>U/H</td>
+<td>≥31.6%</td>
+<td>20–70%</td>
+</tr>
+<tr>
+<td><code>margin_table(H, road_w, edge_type)</code></td>
+<td>U/H</td>
+<td>12 m for H &gt; 70</td>
+<td>table</td>
+</tr>
+<tr>
+<td><code>h_max</code>, <code>floors_max</code></td>
+<td>U/H</td>
+<td>≈110 m?</td>
+<td>–</td>
+</tr>
+<tr>
+<td><code>cop_ratio_min</code></td>
+<td>U/H</td>
+<td>10% [I]</td>
+<td>0–15%</td>
+</tr>
+<tr>
+<td><code>fire_drive_min_w</code></td>
+<td>U/H</td>
+<td>6 m? [U]</td>
+<td>3–9 m</td>
+</tr>
+<tr>
+<td><code>parking_area_ratio</code>, <code>area_per_car</code></td>
+<td>U/H</td>
+<td><strong>0.55, 32 m²</strong> [confirmed]</td>
+<td>–</td>
+</tr>
+<tr>
+<td><code>ground_parking_share</code></td>
+<td>U/H</td>
+<td><strong>10%</strong> [confirmed]</td>
+<td>0–30%</td>
+</tr>
+<tr>
+<td><code>tw_substitution_max</code>, <code>tw_per_car</code></td>
+<td>U/H</td>
+<td><strong>40%, 2.5</strong> [confirmed]</td>
+<td>0–50%, 2–4</td>
+</tr>
+<tr>
+<td><code>tw_share</code></td>
+<td>O</td>
+<td>reference ≈ 40% (capped)</td>
+<td>0 – <code>tw_substitution_max</code></td>
+</tr>
+<tr>
+<td><code>fsi_exempt_categories</code></td>
+<td>U/H</td>
+<td><strong>ducts [confirmed]</strong>, refuge, terrace, skip</td>
+<td>–</td>
+</tr>
+<tr>
+<td><code>refuge_first_h</code>, <code>refuge_spacing</code>, <code>refuge_area_ratio</code></td>
+<td>U/H</td>
+<td><strong>24 m, 15 m (ideal), 4% of FSI</strong> [confirmed]</td>
+<td>–</td>
+</tr>
+<tr>
+<td><code>h_allowance</code></td>
+<td>U</td>
+<td>0.70 m</td>
+<td>plinth + top; makes H = 112.60</td>
+</tr>
+<tr>
+<td><code>basement_offset_min</code></td>
+<td>U/H</td>
+<td>3.0 m</td>
+<td>0–6 m</td>
+</tr>
+</tbody>
+</table>
+<h3 id="c-building-parameters">C. Building parameters</h3>
+<table>
+<thead>
+<tr>
+<th>Param</th>
+<th>Ctl</th>
+<th>Ref</th>
+<th>Range</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>n_floors_podium</code></td>
+<td>U/O</td>
+<td>3 (G+2)</td>
+<td>1–5</td>
+</tr>
+<tr>
+<td><code>n_floors_tower</code></td>
+<td>O</td>
+<td>27</td>
+<td>5–60</td>
+</tr>
+<tr>
+<td><code>ftf_ground</code> / <code>ftf_podium</code> / <code>ftf_office</code></td>
+<td>U</td>
+<td>4.5 / 4.05 / 3.6</td>
+<td>4–6 / 3.8–5 / 3.3–4.2</td>
+</tr>
+<tr>
+<td><code>module_w</code></td>
+<td>U</td>
+<td>5.0 m</td>
+<td>3.6–9.0</td>
+</tr>
+<tr>
+<td><code>depth_tiers[]</code></td>
+<td>O</td>
+<td>14.0, 11.9, 9.45</td>
+<td>8–16 m each, non-increasing</td>
+</tr>
+<tr>
+<td><code>n_tiers</code></td>
+<td>U/O</td>
+<td>3</td>
+<td>1–4</td>
+</tr>
+<tr>
+<td><code>corridor_w</code></td>
+<td>U/H</td>
+<td>2.7 m</td>
+<td>1.8–3.0</td>
+</tr>
+<tr>
+<td><code>core_type</code></td>
+<td>U</td>
+<td>central-rear, double lift bank</td>
+<td>enum</td>
+</tr>
+<tr>
+<td><code>n_lifts</code></td>
+<td>D</td>
+<td>10</td>
+<td>from area / people</td>
+</tr>
+<tr>
+<td><code>core_pos</code></td>
+<td>O</td>
+<td>rear, inner corner</td>
+<td>continuous (u, v) on plate</td>
+</tr>
+<tr>
+<td><code>structural_bay</code></td>
+<td>U</td>
+<td>5.0 / 10.0 m [I]</td>
+<td>7.5–12</td>
+</tr>
+<tr>
+<td><code>drop_off_size</code></td>
+<td>U</td>
+<td>16.7 × 7.7 m</td>
+<td>–</td>
+</tr>
+<tr>
+<td><code>ramp_w</code>, <code>ramp_slope_max</code></td>
+<td>U/H</td>
+<td>7.0 m, ~1:8 [I]</td>
+<td>3.5–7.5; 1:6–1:10</td>
+</tr>
+<tr>
+<td><code>parking_system[level]</code></td>
+<td>U/O</td>
+<td>stack, stack, stack+2W, 2W</td>
+<td>enum</td>
+</tr>
+<tr>
+<td><code>skip_floor_at</code></td>
+<td>U</td>
+<td>between 19 and 20</td>
+<td>–</td>
+</tr>
+</tbody>
+</table>
+<h3 id="d-design-intent-parameters-weights-or-targets-not-geometry">D. Design-intent parameters (weights or targets, not geometry)</h3>
+<p><code>w_rentable, w_parking, w_compactness, w_daylight, w_frontage, w_public_realm, w_regularity, efficiency_target (carpet/FSI ≥ 0.75), max_depth_for_daylight (≤ 14 m)</code>, all set by the user as sliders from 0 to 1. They affect <strong>scoring and optimisation only</strong>, never generation directly. That keeps the generator deterministic.</p>
+<p><strong>Principle:</strong> U = what a designer decides, H = what law decides, A/D = what geometry decides, O = what the search engine varies, S = what goes into the score.</p>
+<hr />
+<h2 id="6-mathematical-relationships">6. Mathematical relationships</h2>
+<h3 id="61-envelope">6.1 Envelope</h3>
+<pre><code>E        = inset(S, m_e for each edge e)              # per-edge polygon offset
+A_E      = area(E)
+A_cov    = min(A_E, gc_max · A_S) − A_ramp − A_dropoff
+</code></pre>
+<p>Reference: E is about (86.5 − 24) × (82.6 − 24) ≈ 3,660 m² bounding. The podium used 2,135 m² of it (58%), and the rest went to the ramp, drop-off, two-wheelers and loop.</p>
+<h3 id="62-plate-area-from-modules">6.2 Plate area from modules</h3>
+<p>For a plate with a leasable perimeter length <code>L_lease</code> (the sum of the passage-side runs) and module depth <code>d</code>:</p>
+<pre><code>A_plate(d) ≈ A_core + A_ducts + A_passage + L_lease · d + A_corner_units(d)
+n_units    = Σ_runs floor(run_length / module_w)
+</code></pre>
+<p>Reference check, Tier A → C: depth changes by −4.55 m and FSI by −445.4 m², so the effective leasable run is ∂A/∂d ≈ 98 m. Measured runs are 51.1 (bar) + ≈19 (north) + ≈25 (south) ≈ 95 m. ✓</p>
+<h3 id="63-fsi-calibration-equation-the-key-rule">6.3 FSI calibration equation (the key rule)</h3>
+<pre><code>FSI_total = FSI_ground + Σ_podium FSI_p + Σ_tiers [ (n_t − r_t) · F_t(d_t) + r_t · (F_t(d_t) − Refuge_t) ]
+target      FSI_total → fsi_max · A_S
+subject to  (fsi_max − fsi_tol) · A_S ≤ FSI_total ≤ (fsi_max + fsi_tol) · A_S      # reference: 35,790.9 ≤ 36,509.24 ≤ 37,141.5 ✓
+</code></pre>
+<p>The tolerance band means depth snapping (to 0.05 m or imperial) can round to the <em>nearest</em> step instead of always rounding down. It also lets module counts land on whole units rather than being trimmed to hit the cap exactly.
+where <code>F_t(d) = A_plate(d) − A_ducts − A_terrace</code> and <code>r_t</code> is the number of refuge floors in tier t.</p>
+<p>The reference solution fixes N = 27 office floors, n_tiers = 3 with 9 floors each, and module_w = 5.0. It then solves for (d_A, d_B, d_C), non-increasing and snapped to a 0.05 m (or imperial) grid, so that FSI_total → cap.</p>
+<p>In general this is <strong>one equation with n_tiers unknowns</strong>. Close it with a step rule, either:
+- geometric: <code>d_{t+1} = d_t · (1 − σ)</code>, or
+- constant: <code>d_{t+1} = d_t − Δ</code>,</p>
+<p>then solve the 1-D root for d₁ by bisection. The reference is close to geometric with σ ≈ 0.15 then 0.21.</p>
+<h3 id="64-floors-plate-trade-off">6.4 Floors ↔ plate trade-off</h3>
+<pre><code>N_office ≈ (fsi_max·A_S − FSI_podium) / F̄      with F̄ = mean tier FSI per floor
+H        = ftf_G + (n_pod − 1)·ftf_pod + N_office·ftf_off + Σ skip + h_allowance
+</code></pre>
+<p>Reference: (36,466 − 5,246) / 1,158 ≈ 27.0 ✓ and H = 4.5 + 8.1 + 97.2 + 2.1 + 0.7 = <strong>112.6 m</strong> ✓ (confirmed height).</p>
+<h3 id="65-efficiency">6.5 Efficiency</h3>
+<pre><code>eff_carpet   = carpet / FSI  ≈ 1 − (A_lobby + A_walls) / F(d)
+</code></pre>
+<p><code>A_lobby</code> is roughly fixed, about 200 m², so efficiency is hyperbolic in plate size. Reference: 81.0 / 79.3 / 75.5%.</p>
+<pre><code>eff_gross    = carpet / plate          (reference 60.3% typical)
+FSI_leverage = construction / FSI      (reference 1.96)
+</code></pre>
+<h3 id="66-lifts">6.6 Lifts</h3>
+<pre><code>P      = carpet_office / area_per_person        (10 m²/p → 2,445)
+n_lift = ceil( max(A_tower_FSI / a_lift, P / p_lift) )    (reference a_lift ≈ 3,100 m², p_lift ≈ 245)
+</code></pre>
+<h3 id="67-parking">6.7 Parking</h3>
+<pre><code>N_req          = ceil(0.55 · FSI_total / 32)                 # reference: ceil(627.5) = 628
+ECS(c, t, R)   = c + min(t / 2.5, 0.40 · R)                  # car-equivalents; two-wheeler credit capped at 40%
+N_cars_min     = N_req − floor(0.40 · N_req)                 # reference: 377
+N_ground_req   = ceil(0.10 · N_req)                          # reference: 63; provided ECS 45 + 25.2 = 70.2 ✓
+N_bsmt_req     = N_req − ECS_ground_provided
+cap_level(sys) = floor(A_bsmt_usable / a_car(sys))   a_car: single ≈ 28–32 m², stack ≈ 19 m², 2W ≈ 4.8 m²
+n_bsmt         = min k : Σ cap ≥ N_bsmt_req
+depth_bsmt     = Σ ftf(sys_i)                        stack 4.5, 2W 3.9, ramp-entry level +0.9
+ramp_len       ≥ ftf_B1 / slope_max + transitions
+</code></pre>
+<p>Reference: a 35.5 m ramp for a 5.4 m drop.</p>
+<h3 id="68-refuge">6.8 Refuge</h3>
+<pre><code>f_1      = argmin_f | z(f) − 24.0 |                       → floor 06 (z = 23.4 m)
+f_{i+1}  = argmin_{f &gt; f_i} | z(f) − (z(f_i) + 15.0) |     → 10, 14, 18, 22, 26
+stop when z(top) − z(f_i) &lt; 15.0
+A_ref_i  = 0.04 · Σ FSI(floors served by f_i)              # served = f_i up to f_{i+1} − 1 (or the top)
+check      Σ A_ref ≥ 0.04 · FSI_total                      → 1,514.48 ≥ 1,460.37 ✓
+</code></pre>
+<p>Refuge area is excluded from FSI, so there's a feedback loop: adding refuge lowers FSI, and the calibration in §6.3 then deepens the plates slightly. Solve it inside the same bisection.</p>
+<hr />
+<h2 id="7-deterministic-generation-algorithm">7. Deterministic generation algorithm</h2>
+<pre><code>DXF → [1 Parse] → [2 Site model] → [3 Rules] → [4 Envelope] → [5 Access &amp; loop]
+    → [6 Reserve zones: ramp, drop-off, COP] → [7 Podium footprint] → [8 Core]
+    → [9 Grid &amp; modules] → [10 Tier plates] → [11 FSI calibration] → [12 Vertical stack]
+    → [13 Basements &amp; parking] → [14 Massing] → [15 Validate] → [16 Score] → Scheme
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Stage</th>
+<th>Inputs</th>
+<th>Outputs</th>
+<th>Deterministic rule / geometric operation</th>
+<th>Fails when</th>
+<th>Optimisable</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>Parse</td>
+<td>DXF</td>
+<td>entities, layers</td>
+<td>ezdxf read; normalise units</td>
+<td>no closed boundary</td>
+<td>–</td>
+</tr>
+<tr>
+<td>2</td>
+<td>Site model</td>
+<td>entities</td>
+<td><code>S</code>, road edges, north</td>
+<td>§9 heuristics; orient to longest road edge</td>
+<td>ambiguous boundary</td>
+<td>–</td>
+</tr>
+<tr>
+<td>3</td>
+<td>Rules</td>
+<td>rule set, H band</td>
+<td>margins, caps</td>
+<td>table lookup keyed by H band</td>
+<td>no matching band</td>
+<td>H band</td>
+</tr>
+<tr>
+<td>4</td>
+<td>Envelope</td>
+<td>S, margins</td>
+<td><code>E</code></td>
+<td>per-edge inset (mitred), minus easements</td>
+<td><code>E</code> empty or width &lt; min plate</td>
+<td>–</td>
+</tr>
+<tr>
+<td>5</td>
+<td>Access &amp; loop</td>
+<td>road edges, S, E</td>
+<td>entry, exit, loop polygon</td>
+<td>entry = argmax distance from junction on eligible edge; loop = S − E, widths per edge</td>
+<td>no eligible edge; loop &lt; fire min</td>
+<td>entry edge choice</td>
+</tr>
+<tr>
+<td>6</td>
+<td>Reserve zones</td>
+<td>E, entry</td>
+<td>ramp, drop-off, COP</td>
+<td>ramp adjacent to entry along the margin/envelope edge; COP = corner with least access value</td>
+<td>COP &lt; ratio</td>
+<td>COP corner, ramp side</td>
+</tr>
+<tr>
+<td>7</td>
+<td>Podium</td>
+<td>E − zones</td>
+<td>podium polygon</td>
+<td>largest orthogonal polygon in the remainder, snapped to the grid</td>
+<td>coverage &gt; max</td>
+<td>podium depth</td>
+</tr>
+<tr>
+<td>8</td>
+<td>Core</td>
+<td>podium, n_lift</td>
+<td>core rect + passage</td>
+<td>place at the rear of the plate (away from the highest-value edge); size from lift bank + stairs</td>
+<td>core doesn't fit in the podium</td>
+<td>core_pos</td>
+</tr>
+<tr>
+<td>9</td>
+<td>Grid</td>
+<td>plate axes</td>
+<td>grid lines</td>
+<td>origin at a core face; spacing = module_w</td>
+<td>–</td>
+<td>module_w</td>
+</tr>
+<tr>
+<td>10</td>
+<td>Tier plates</td>
+<td>core, depth d_t</td>
+<td>plate polygon, units</td>
+<td>leasable runs = passage offset by d_t, clipped to E; units = split every module_w</td>
+<td>plate outside E_t</td>
+<td>d_t</td>
+</tr>
+<tr>
+<td>11</td>
+<td>FSI calibration</td>
+<td>tiers, cap</td>
+<td>d₁…d_n</td>
+<td>bisection on d₁ with a step rule toward the FSI target; snap to the nearest depth step inside ±0.1 FSI</td>
+<td>band unreachable at d_max → add floors or fail</td>
+<td>n_floors, n_tiers, σ</td>
+</tr>
+<tr>
+<td>12</td>
+<td>Vertical stack</td>
+<td>floors</td>
+<td>levels, refuge, skip</td>
+<td>refuge by period; skip at user floor</td>
+<td>H &gt; h_max → re-enter step 3 at a lower band</td>
+<td>–</td>
+</tr>
+<tr>
+<td>13</td>
+<td>Basements</td>
+<td>S, demand</td>
+<td>levels, bays</td>
+<td>basement = S inset b_off; ramp continues; bay rows packed along aisles</td>
+<td>demand unmet at k_max</td>
+<td>systems per level</td>
+</tr>
+<tr>
+<td>14</td>
+<td>Massing</td>
+<td>plates, heights</td>
+<td>3D solids</td>
+<td>extrude each plate; terraces = difference to the level above</td>
+<td>–</td>
+<td>–</td>
+</tr>
+<tr>
+<td>15</td>
+<td>Validate</td>
+<td>scheme</td>
+<td>violations[]</td>
+<td>§13 checks</td>
+<td>any hard violation → mark infeasible</td>
+<td>–</td>
+</tr>
+<tr>
+<td>16</td>
+<td>Score</td>
+<td>scheme, weights</td>
+<td>metrics, scores</td>
+<td>§11 metrics</td>
+<td>–</td>
+<td>–</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Determinism guarantee:</strong> the same (site, rules, parameter vector) always produces the same geometry. There's no randomness inside the generator. All stochasticity lives in the optimiser, which only chooses parameter vectors.</p>
+<hr />
+<h2 id="8-pseudocode-core-engine">8. Pseudocode (core engine)</h2>
+<pre><code class="language-python">from shapely.geometry import Polygon, LineString
+from shapely.ops import unary_union
+
+def generate(site: SiteModel, rules: RuleSet, p: Params) -&gt; Scheme:
+    # --- height band fixed point: margins depend on H, H depends on floors
+    band = rules.band_for_height(estimate_height(p))
+    for _ in range(3):
+        margins = {e.id: rules.margin(band, e.road_width, e.kind) for e in site.edges}
+        E = inset_per_edge(site.polygon, margins)                  # §11.1
+        if E.is_empty: return Scheme.infeasible(&quot;envelope empty&quot;)
+        new_band = rules.band_for_height(estimate_height(p))
+        if new_band == band: break
+        band = new_band
+
+    access  = place_access(site, E, rules, p)                      # entry/exit/loop
+    zones   = reserve_zones(site, E, access, p)                    # ramp, drop-off, COP
+    podium  = max_orthogonal_polygon(E.difference(zones.union()), axis=site.axis,
+                                     snap=p.module_w)
+    core    = place_core(podium, n_lifts_estimate(p, rules), p.core_pos, site.frontage_value)
+
+    # --- FSI calibration: solve d1, derive d2..dn by step rule
+    fsi_target = rules.fsi_max * site.area
+    fsi_hi     = (rules.fsi_max + rules.fsi_tol) * site.area        # ±0.1 FSI accepted
+    fsi_lo     = (rules.fsi_max - rules.fsi_tol) * site.area
+    fsi_pod = sum(podium_floor_fsi(podium, core, i, p) for i in range(p.n_podium))
+    def total_fsi(d1):
+        depths = step_depths(d1, p.n_tiers, p.step_rule, p.sigma)
+        plates = [tier_plate(core, d, E_at_height(E, tier_h(t, p)), p) for t, d in enumerate(depths)]
+        return fsi_pod + sum(tier_fsi(pl, floors_in_tier(t, p), rules) for t, pl in enumerate(plates)), plates
+
+    lo, hi = p.d_min, p.d_max
+    if total_fsi(lo)[0] &gt; fsi_hi: return Scheme.infeasible(&quot;too many floors for FSI&quot;)
+    if total_fsi(hi)[0] &lt; fsi_lo: note(&quot;FSI under-utilised at max depth&quot;)
+    for _ in range(40):                                            # bisection toward the target
+        mid = (lo + hi) / 2
+        (lo, hi) = (mid, hi) if total_fsi(mid)[0] &lt;= fsi_target else (lo, mid)
+    d1 = min((snap_down(lo, p.depth_snap), snap_up(lo, p.depth_snap)),
+             key=lambda d: abs(total_fsi(d)[0] - fsi_target)
+                           if total_fsi(d)[0] &lt;= fsi_hi else float(&quot;inf&quot;))
+    fsi, plates = total_fsi(d1)                                    # nearest snap inside the band
+
+    levels   = stack_levels(podium, plates, p, rules)              # refuge, skip, heights
+    demand   = rules.parking_demand(levels)
+    basement = pack_basements(site.polygon.buffer(-rules.bsmt_offset), zones.ramp, core,
+                              demand, p.parking_systems)
+    scheme   = Scheme(site, E, access, zones, podium, core, levels, basement)
+    scheme.violations = validate(scheme, rules)
+    scheme.metrics    = measure(scheme)
+    return scheme
+
+def tier_plate(core, depth, envelope_t, p):
+    spine  = core.passage_centreline                               # L- or I-shaped polyline
+    band   = spine.buffer(p.corridor_w/2 + depth, cap_style=&quot;flat&quot;, join_style=&quot;mitre&quot;)
+    plate  = unary_union([band, core.polygon]).intersection(envelope_t)
+    units  = split_leasable_runs(plate.difference(core.polygon), spine, p.module_w)
+    return Plate(plate, units)
+</code></pre>
+<hr />
+<h2 id="9-dxf-processing-pipeline">9. DXF-processing pipeline</h2>
+<ol>
+<li><strong>Load and normalise.</strong> Use <code>ezdxf.readfile</code>. Read <code>$INSUNITS</code> (fall back to guessing from the bounding-box size). Explode blocks with <code>virtual_entities()</code>. Flatten arcs and bulges to polylines with a 0.05 m chord tolerance.</li>
+<li><strong>Build a layer inventory.</strong> Score each layer name against a keyword dictionary:
+   - site / plot / boundary / FP / TP
+   - road / ROW
+   - bldg / existing
+   - margin / setback
+   - text / dim</li>
+<li><strong>Find closed-loop candidates.</strong> Polygonise every LINE, LWPOLYLINE and ARC with <code>shapely.ops.polygonize</code> after snapping endpoints (tolerance 0.01–0.1 m, adaptive).</li>
+<li><strong>Pick the site boundary</strong> by maximising
+   <code>score = w1·layer_match + w2·area_plausibility + w3·contains_area_text + w4·is_largest_non_road_closed_loop − w5·self_intersection</code>.
+   If a text entity matches <code>(\d[\d,]*\.?\d*)\s*(sq\.?\s*m|sqmt|m2)</code> inside the polygon, compare it to the polygon's area. A match within 2% confirms the boundary. (In the reference, 6,797 vs 6,753 would raise a flag.)</li>
+<li><strong>Detect roads.</strong>
+   - Look for parallel line pairs outside the site: the offset distance gives the road width.
+   - Read text such as <code>(\d+\.?\d*)\s*M(T)?\.?\s*ROAD</code> and attach it to the nearest pair.
+   - Site edges within about 1 m of a road's inner line are tagged as frontage.</li>
+<li><strong>Classify the other edges</strong> as neighbour edges, or as existing buildings (closed loops inside or adjoining the site).</li>
+<li><strong>Read dimensions.</strong> <code>DIMENSION</code> entities give measured values that validate the geometry scale.</li>
+<li><strong>Edge roles.</strong> Rank the road edges by width to get prime, secondary and service roles, and let the user override. North is optional: read it from a <code>*north*</code> block if one exists, otherwise skip it.</li>
+<li><strong>Confidence report.</strong> Every inferred item carries a confidence value, and anything under 0.7 goes to a <strong>user-confirmation step</strong> in the UI: click an edge to set it as road or neighbour, or type a width.</li>
+<li><strong>Messy files.</strong> Handle these specifically:<ul>
+<li>duplicate or overlapping lines: dedupe after snapping</li>
+<li>gaps: close them if under the tolerance, otherwise flag</li>
+<li>multiple candidate loops: rank them and let the user pick</li>
+<li>all geometry on layer 0: fall back to geometry-only scoring</li>
+<li>xrefs or missing units: ask</li>
+</ul>
+</li>
+</ol>
+<hr />
+<h2 id="10-web-app-ux-architecture">10. Web-app UX architecture</h2>
+<p><strong>Layout:</strong>
+- <strong>Left:</strong> parameter panel with collapsible groups (Site · Rules · Podium · Tower · Core · Parking · Intent).
+- <strong>Centre:</strong> tabs for 2D site plan · 3D massing · Floor stack · Basements.
+- <strong>Right:</strong> live metrics dashboard.
+- <strong>Bottom drawer:</strong> Explore (scatter / parallel coordinates / table).</p>
+<p><strong>Sliders and controls</strong> (each drives a <em>regeneration</em>, not a morph):</p>
+<table>
+<thead>
+<tr>
+<th>Control</th>
+<th>Type</th>
+<th>Range</th>
+<th>Default</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>FSI cap</td>
+<td>number</td>
+<td>0.5–10</td>
+<td>from rules</td>
+</tr>
+<tr>
+<td>Margins (per band)</td>
+<td>table</td>
+<td>–</td>
+<td>from rules</td>
+</tr>
+<tr>
+<td>Podium floors</td>
+<td>int slider</td>
+<td>1–5</td>
+<td>3</td>
+</tr>
+<tr>
+<td>Tower floors</td>
+<td>int slider or "auto"</td>
+<td>5–60</td>
+<td>auto (solve)</td>
+</tr>
+<tr>
+<td>Tiers</td>
+<td>int</td>
+<td>1–4</td>
+<td>3</td>
+</tr>
+<tr>
+<td>Step rule</td>
+<td>geometric / constant</td>
+<td>σ 0–30%</td>
+<td>geometric 15%</td>
+</tr>
+<tr>
+<td>Module width</td>
+<td>slider</td>
+<td>3.6–9.0 m</td>
+<td>5.0</td>
+</tr>
+<tr>
+<td>Max office depth</td>
+<td>slider</td>
+<td>8–16 m</td>
+<td>14.0</td>
+</tr>
+<tr>
+<td>Corridor width</td>
+<td>slider</td>
+<td>1.8–3.0</td>
+<td>2.7</td>
+</tr>
+<tr>
+<td>Core position</td>
+<td>2D pad (u, v)</td>
+<td>0–1</td>
+<td>rear</td>
+</tr>
+<tr>
+<td>Lift area ratio</td>
+<td>slider</td>
+<td>2,000–4,000 m²/lift</td>
+<td>3,100</td>
+</tr>
+<tr>
+<td>Floor heights</td>
+<td>sliders</td>
+<td>–</td>
+<td>4.5 / 4.05 / 3.6</td>
+</tr>
+<tr>
+<td>Parking system per level</td>
+<td>segmented</td>
+<td>single / stack / 2W</td>
+<td>S, S, S+2W, 2W</td>
+</tr>
+<tr>
+<td>Basement offset</td>
+<td>slider</td>
+<td>0–6 m</td>
+<td>3.0</td>
+</tr>
+<tr>
+<td>COP ratio</td>
+<td>slider</td>
+<td>0–15%</td>
+<td>10%</td>
+</tr>
+<tr>
+<td>Refuge first height / spacing / area</td>
+<td>sliders</td>
+<td>15–30 m / 10–20 m / 2–8%</td>
+<td>24 m / 15 m / 4%</td>
+</tr>
+<tr>
+<td>Parking ratio / area per car / ground share</td>
+<td>sliders</td>
+<td>0.3–0.8 / 25–40 m² / 0–30%</td>
+<td>0.55 / 32 / 10%</td>
+</tr>
+<tr>
+<td>"Lock" toggle on every param</td>
+<td>–</td>
+<td>–</td>
+<td>locked parameters are excluded from optimisation</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Dependency graph</strong> (which parameter changes trigger which stages to re-run):</p>
+<pre><code>site/DXF ─┬─► envelope ─► access/loop ─► zones(ramp, drop-off, COP) ─► podium ─► core ─┐
+rules ────┘      ▲                                                                     ▼
+floors/ftf ─► height band ─┘                                           grid(module_w) ─► tier plates ─► FSI calibration
+                                                                                                          │
+depths/σ/n_tiers ─────────────────────────────────────────────────────────────────────────────────────────┘
+FSI result ─► vertical stack(refuge, skip) ─► parking demand ─► basements ─► massing ─► validate ─► score
+intent weights ───────────────────────────────────────────────────────────────────────────────────────────► score only
+</code></pre>
+<p>Implement the graph as a <strong>memoised DAG of pure functions</strong>. Each node hashes its inputs, so moving the "parking system" slider re-runs only basements → validate → score in milliseconds. A site change invalidates everything. Moving the depth slider in "manual" mode bypasses calibration and shows the FSI over or under the cap, highlighted in red or amber.</p>
+<hr />
+<h2 id="11-optimisation-and-heuristic-framework">11. Optimisation and heuristic framework</h2>
+<p><strong>Design space:</strong> about 8–15 continuous and discrete variables, for example n_podium, n_tower, n_tiers, σ, module_w, d_max, core_u, core_v, ftf_office, parking systems, and COP corner. One evaluation costs about 20–200 ms in Python/Shapely.</p>
+<table>
+<thead>
+<tr>
+<th>Method</th>
+<th>Use it for</th>
+<th>Why</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Grid search</strong></td>
+<td>2–3 discrete variables (tiers × podium floors × module)</td>
+<td>exhaustive, explainable, cheap at small dimensions</td>
+</tr>
+<tr>
+<td><strong>Latin hypercube (LHS) / Sobol</strong></td>
+<td>the <em>default</em> first sweep, 500–5,000 samples</td>
+<td>space-filling, gives unbiased data for plots and surrogates</td>
+</tr>
+<tr>
+<td>Random search</td>
+<td>a baseline</td>
+<td>surprisingly competitive, but LHS dominates it</td>
+</tr>
+<tr>
+<td><strong>NSGA-II / NSGA-III</strong> (pymoo)</td>
+<td>the multi-objective Pareto front</td>
+<td>handles mixed variables, constraints, 2–5 objectives</td>
+</tr>
+<tr>
+<td>CMA-ES</td>
+<td>single weighted objective, continuous variables</td>
+<td>fast convergence for "tune within a typology"</td>
+</tr>
+<tr>
+<td><strong>Bayesian optimisation</strong> (BoTorch / Optuna-TPE)</td>
+<td>only if evaluation gets slow (daylight simulation)</td>
+<td>sample-efficient; overkill for 50 ms evaluations</td>
+</tr>
+<tr>
+<td>Constraint handling</td>
+<td>all of the above</td>
+<td>infeasible = domination by violation count (Deb's rule) — don't just discard them; keep them for "why infeasible" plots</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Recommended pipeline:</strong> LHS with 2,000 samples → filter feasible → NSGA-II seeded from the feasible LHS points (pop 100 × 50 gen) → archive every evaluated design.</p>
+<p><strong>Objectives</strong> (see §13 for their definitions):
+- maximise carpet
+- maximise carpet/FSI
+- minimise envelope area per carpet
+- maximise parking surplus
+- maximise frontage units
+- minimise max depth (a proxy for daylight)
+- maximise open space</p>
+<p>The system <strong>never</strong> presents a single "best". It presents:
+1. the non-dominated set
+2. a user-weighted ranking (weights are sliders, and re-ranking is instant with no re-evaluation)
+3. clusters of distinct typologies</p>
+<hr />
+<h2 id="12-scatter-plot-and-pareto-exploration">12. Scatter-plot and Pareto exploration</h2>
+<ul>
+<li><strong>Scatter</strong> with any metric on X or Y, plus colour, size, and shape = typology cluster. Pareto points are outlined, and the non-dominated frontier is drawn as a step line for the chosen X/Y (both maximise, or flipped as needed).</li>
+<li><strong>Click a point</strong> to load that scheme in the 2D and 3D viewers. Shift-click two points to compare them side by side, with a diff of parameters and metrics.</li>
+<li><strong>Brushing:</strong> a box-select on the scatter filters the parallel-coordinates plot and the table. The reverse also works: brushing axes in parallel coordinates highlights points.</li>
+<li><strong>Parallel coordinates:</strong> parameters on the left, metrics on the right. You see directly which parameter ranges produce the high-performing band.</li>
+<li><strong>Correlation matrix:</strong> Spearman correlations across the parameters and metrics.</li>
+<li><strong>Clustering:</strong> k-means or HDBSCAN on <em>normalised geometry descriptors</em>, such as plate area per tier, H, core offset, number of tiers and aspect ratio. Clusters get labels like "slender 3-tier", "squat 1-tier", "podium-heavy" and become the point shape.</li>
+<li><strong>"High-performing region" instead of "optimum":</strong> report the parameter ranges spanned by the top-k% under the user's weights. Also report the <strong>robustness</strong> of each Pareto point: re-evaluate it with ±5% jitter on its parameters and show the metric variance. A robust region is more useful to a developer than a sharp peak.</li>
+</ul>
+<hr />
+<h2 id="13-scoring-and-validation">13. Scoring and validation</h2>
+<h3 id="131-metrics-all-computed-from-the-geometry">13.1 Metrics (all computed from the geometry)</h3>
+<table>
+<thead>
+<tr>
+<th>Metric</th>
+<th>Formula</th>
+<th>Reference value</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>FSI utilisation</td>
+<td>FSI / cap</td>
+<td>100.1%</td>
+</tr>
+<tr>
+<td>Carpet</td>
+<td>Σ units</td>
+<td>28,325 m²</td>
+</tr>
+<tr>
+<td>Carpet/FSI</td>
+<td>–</td>
+<td>77.6%</td>
+</tr>
+<tr>
+<td>Carpet/gross plate</td>
+<td>–</td>
+<td>53.5%</td>
+</tr>
+<tr>
+<td>Construction/FSI</td>
+<td>–</td>
+<td>1.96</td>
+</tr>
+<tr>
+<td>Core efficiency</td>
+<td>(core + lobby) / plate</td>
+<td>~20% typical</td>
+</tr>
+<tr>
+<td>Parking surplus</td>
+<td>ECS provided − ⌈0.55·FSI/32⌉</td>
+<td>721 + 251 − 628 = +344 ECS (ground +7.2)</td>
+</tr>
+<tr>
+<td>Refuge ratio</td>
+<td>Σ refuge / FSI</td>
+<td>4.15%</td>
+</tr>
+<tr>
+<td>Parking efficiency</td>
+<td>bsmt area / car</td>
+<td>19.0 m²</td>
+</tr>
+<tr>
+<td>Envelope/carpet</td>
+<td>façade area / carpet</td>
+<td>computed</td>
+</tr>
+<tr>
+<td>Compactness</td>
+<td>plate perimeter² / (4π·area) or volume/surface</td>
+<td>computed</td>
+</tr>
+<tr>
+<td>Max leasable depth</td>
+<td>–</td>
+<td>14.0 m</td>
+</tr>
+<tr>
+<td>Frontage units</td>
+<td>units with ≥ 1 exterior face on road edges</td>
+<td>15–16 per podium floor</td>
+</tr>
+<tr>
+<td>Open space</td>
+<td>COP + landscape</td>
+<td>713 m²</td>
+</tr>
+<tr>
+<td>Structural regularity</td>
+<td>share of columns on the grid, count of transfer levels</td>
+<td>2 tier transfers</td>
+</tr>
+<tr>
+<td>FSI deviation</td>
+<td>(FSI − target) / A_S</td>
+<td>+0.006 (band ±0.10)</td>
+</tr>
+<tr>
+<td>Violations</td>
+<td>count by severity</td>
+<td>0</td>
+</tr>
+</tbody>
+</table>
+<h3 id="132-hard-constraints-feasibility">13.2 Hard constraints (feasibility)</h3>
+<ul>
+<li>FSI within fsi_max ± 0.10 (reference 5.406 ✓)</li>
+<li>coverage ≤ max</li>
+<li>tower ⊂ envelope_at_height</li>
+<li>basement ⊂ site inset b_off</li>
+<li>H ≤ h_max</li>
+<li>COP ≥ ratio, with min width</li>
+<li>fire loop width ≥ min on the required faces</li>
+<li>ramp slope ≤ max, ramp clear of the drop-off</li>
+<li>Σ refuge ≥ 4% of FSI; first refuge within ±½ floor of 24 m</li>
+<li>ECS provided ≥ ⌈0.55·FSI/32⌉, with the two-wheeler credit capped at 40% at 2.5 two-wheelers per car; real cars ≥ 60% of required; ground ECS ≥ 10% of required (reference: 70.2 ≥ 63 ✓)</li>
+<li>core contains stairs, with a travel distance to a stair ≤ limit (measured through the passage graph)</li>
+<li>all polygons <code>is_valid</code>, no self-intersections, no overlaps between program zones (<code>intersection.area &lt; ε</code>)</li>
+</ul>
+<h3 id="133-soft-scored-not-blocking">13.3 Soft (scored, not blocking)</h3>
+<ul>
+<li>leasable depth ≤ daylight target</li>
+<li>carpet/FSI ≥ target</li>
+<li>|FSI − target| as small as possible inside the band (score falls off linearly to zero at ±0.10)</li>
+<li>aspect ratio of units</li>
+<li>tier step ≥ a minimum terrace depth (so a step is buildable)</li>
+<li>number of odd-sized units</li>
+<li>façade length on the prime road</li>
+</ul>
+<p>Validation returns a structured list, <code>{code, severity, element_id, measured, limit, geometry}</code>, so the UI can draw each violation on the plan.</p>
+<hr />
+<h2 id="14-recommended-technology-stack">14. Recommended technology stack</h2>
+<table>
+<thead>
+<tr>
+<th>Layer</th>
+<th>Recommendation</th>
+<th>Alternatives</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Frontend</td>
+<td>TypeScript + React + Vite; Zustand for state</td>
+<td>Svelte</td>
+</tr>
+<tr>
+<td>2D viewer</td>
+<td>SVG, or <code>react-konva</code> for plan graphics</td>
+<td>deck.gl for very large DXFs</td>
+</tr>
+<tr>
+<td>3D viewer</td>
+<td>Three.js via <code>@react-three/fiber</code></td>
+<td>Babylon.js</td>
+</tr>
+<tr>
+<td>Charts</td>
+<td>Plotly.js (scatter, parcoords, splom out of the box)</td>
+<td>Observable Plot, ECharts</td>
+</tr>
+<tr>
+<td>API</td>
+<td>FastAPI (Python 3.12), Pydantic v2 models</td>
+<td>–</td>
+</tr>
+<tr>
+<td>DXF</td>
+<td><code>ezdxf</code></td>
+<td>ODA converter for DWG input</td>
+</tr>
+<tr>
+<td>Geometry</td>
+<td><code>shapely</code> 2.x (GEOS), <code>numpy</code>; <code>pyclipper</code> for robust offsets</td>
+<td>CGAL bindings for straight skeleton / medial axis</td>
+</tr>
+<tr>
+<td>Optimisation</td>
+<td><code>pymoo</code> (NSGA-II/III), <code>scipy.stats.qmc</code> (LHS/Sobol), Optuna</td>
+<td>DEAP</td>
+</tr>
+<tr>
+<td>Surrogates / sensitivity</td>
+<td><code>scikit-learn</code>, <code>SALib</code> (Sobol/Morris), <code>shap</code></td>
+<td>XGBoost</td>
+</tr>
+<tr>
+<td>Jobs</td>
+<td>Arq / RQ with Redis for sweeps; SSE for progress</td>
+<td>Celery</td>
+</tr>
+<tr>
+<td>Storage</td>
+<td>Postgres + PostGIS (schemes, geometry), Parquet for sweep results</td>
+<td>SQLite for the MVP</td>
+</tr>
+<tr>
+<td>Export</td>
+<td>DXF (ezdxf), glTF (trimesh), CSV / XLSX area statement</td>
+<td>IFC via IfcOpenShell (later)</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Why a Python backend rather than an all-browser app:</strong> the DXF and geometry libraries are far more robust in Python. Optimisation sweeps also need workers. Later, the pure generator could be compiled to WASM (Pyodide), or ported to TypeScript with <code>clipper2-js</code> + <code>turf</code> for instant client-side slider response.</p>
+<hr />
+<h2 id="15-data-structures-and-api">15. Data structures and API</h2>
+<pre><code class="language-python">class RoadEdge(BaseModel):  edge_id: int; width: float; kind: Literal[&quot;arterial&quot;,&quot;local&quot;,&quot;service&quot;]; has_service_road: bool
+class SiteModel(BaseModel): polygon: list[tuple[float,float]]; area: float; edges: list[Edge]; roads: list[RoadEdge]
+                            north: tuple[float,float] | None; confidence: dict[str,float]
+class RuleSet(BaseModel):   fsi_max: float; gc_max: float; margin_table: list[MarginRow]; h_max: float | None
+                            cop_ratio: float; fire_drive_min: float; parking_norm: ParkingNorm
+                            fsi_exempt: set[Literal[&quot;ducts&quot;,&quot;refuge&quot;,&quot;terrace&quot;,&quot;skip&quot;,&quot;lobby&quot;]]
+                            refuge: RefugeRule; bsmt_offset: float
+class Params(BaseModel):    n_podium: int; n_tower: int | Literal[&quot;auto&quot;]; n_tiers: int; step_rule: str; sigma: float
+                            module_w: float; d_max: float; d_min: float; corridor_w: float; core_uv: tuple[float,float]
+                            ftf: FloorHeights; parking_systems: list[str]; skip_after: int | None; locks: set[str]
+class Level(BaseModel):     idx: int; kind: str; z: float; ftf: float; plate: Geo; units: list[Unit]
+                            areas: dict[str,float]   # carpet, lobby, walls, ducts, terrace, refuge, fsi
+class Scheme(BaseModel):    id: str; params_hash: str; feasible: bool; levels: list[Level]; basements: list[Level]
+                            site_plan: SitePlan; metrics: dict[str,float]; violations: list[Violation]
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>Endpoint</th>
+<th>Purpose</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>POST /sites</code> (DXF upload)</td>
+<td>returns <code>SiteModel</code> + confidence report</td>
+</tr>
+<tr>
+<td><code>PATCH /sites/{id}</code></td>
+<td>user corrections (road tags, widths, north)</td>
+</tr>
+<tr>
+<td><code>POST /generate</code> {site_id, rules, params}</td>
+<td>returns <code>Scheme</code> (synchronous, &lt; 300 ms)</td>
+</tr>
+<tr>
+<td><code>POST /explore</code> {site_id, rules, ranges, method, n}</td>
+<td>returns job_id; <code>GET /explore/{job}</code> streams progress</td>
+</tr>
+<tr>
+<td><code>GET /explore/{job}/results?cols=</code></td>
+<td>columnar metrics for plots</td>
+</tr>
+<tr>
+<td><code>GET /schemes/{id}/export?fmt=dxf\|gltf\|xlsx</code></td>
+<td>export</td>
+</tr>
+<tr>
+<td><code>POST /analyse/{job}</code></td>
+<td>sensitivity and surrogate results</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="16-implementation-roadmap">16. Implementation roadmap</h2>
+<table>
+<thead>
+<tr>
+<th>Phase</th>
+<th>Weeks</th>
+<th>Deliverable</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>0</td>
+<td>1</td>
+<td><strong>Golden test.</strong> Hand-encode the reference plot and rules, and assert that the generator reproduces the tier FSIs within 1% (12,247 / 10,420 / 8,595)</td>
+</tr>
+<tr>
+<td>1</td>
+<td>2–3</td>
+<td>DXF import + site confirmation UI + envelope + 2D viewer</td>
+</tr>
+<tr>
+<td>2</td>
+<td>3–4</td>
+<td>Core + module plates + FSI calibration + vertical stack + area statement export</td>
+</tr>
+<tr>
+<td>3</td>
+<td>2</td>
+<td>Site plan solver (access, loop, ramp, COP) + basement packer</td>
+</tr>
+<tr>
+<td>4</td>
+<td>1–2</td>
+<td>Validation layer + metrics dashboard + 3D massing</td>
+</tr>
+<tr>
+<td>5</td>
+<td>2</td>
+<td>LHS sweeps, job queue, scatter / parcoords / Pareto, click-to-load</td>
+</tr>
+<tr>
+<td>6</td>
+<td>2</td>
+<td>NSGA-II, clustering, sensitivity (Sobol), surrogate</td>
+</tr>
+<tr>
+<td>7</td>
+<td>ongoing</td>
+<td>Additional typologies (courtyard, twin tower, bar), rule sets for other jurisdictions, daylight</td>
+</tr>
+</tbody>
+</table>
+<hr />
+<h2 id="17-risks-ambiguities-and-assumptions">17. Risks, ambiguities and assumptions</h2>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Issue</th>
+<th>Evidence</th>
+<th>Needed</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>✓</td>
+<td>Plot area 6,753 m²; ducts outside FSI; height 112.60 m; orientation by relative context; refuge 4% of whole-building FSI / 24 m / 15 m; parking 55% ÷ 32, 10% at grade, ≤ 40% as two-wheelers at 2.5 : 1; B4 = 3.90 m (depth 18.30 m); FSI tolerance ±0.1 (the reference's +43.04 m² is accepted)</td>
+<td>–</td>
+<td><strong>Resolved by the project team</strong></td>
+</tr>
+<tr>
+<td>8</td>
+<td>3 m drives on one side of the fire loop</td>
+<td>slide 10</td>
+<td>Fire-tender access rules</td>
+</tr>
+<tr>
+<td>9</td>
+<td>Refuge area basis</td>
+<td>slides 13, 15, 18</td>
+<td>Rule text</td>
+</tr>
+<tr>
+<td>10</td>
+<td>Column grid not drawn</td>
+<td>–</td>
+<td>Structural input; 5 / 10 m assumed</td>
+</tr>
+<tr>
+<td>11</td>
+<td>Why G+29</td>
+<td>–</td>
+<td>Brief or NOC constraints</td>
+</tr>
+<tr>
+<td>12</td>
+<td>Base vs premium (chargeable) FSI split</td>
+<td>–</td>
+<td>Needed for cost and yield scoring</td>
+</tr>
+</tbody>
+</table>
+<p>The 6,753 m² study plot and the reference study's stated margins are used as ground truth for calibration. Nothing is assumed to be optimal.</p>
+<hr />
+<h2 id="18-concrete-mvp-specification">18. Concrete MVP specification</h2>
+<p><strong>Scope:</strong> one typology, "podium + stepped core-spine tower + full basement". One rule set, entered by hand in a JSON form. Orthogonal plates on the site's principal axis.</p>
+<p><strong>Inputs:</strong>
+- a DXF with a closed site boundary (the user confirms the boundary, road edges, road widths and north)
+- a RuleSet JSON
+- a parameter panel with 12 sliders: n_podium, n_tiers, σ, module_w, d_max, corridor_w, core_u, core_v, ftf_office, basement parking systems, COP ratio, refuge spacing</p>
+<p><strong>Engine:</strong>
+- stages 1–16 above
+- simplified basement packer: parallel 90° rows along the long axis, 6.0 m aisle, 2.5 × 5.0 m bay, stack multiplier 2
+- simplified access: the entry on the widest eligible edge, farthest from the junction</p>
+<p><strong>Outputs:</strong>
+- 2D site plan and a per-level plan (SVG)
+- 3D extruded massing (Three.js)
+- an area statement in the <em>same columns as the reference study</em>: floorplate, FSI, carpet, lobby, walls, ducts, terrace, refuge, height
+- a parking table
+- a violations list</p>
+<p><strong>Explore:</strong> LHS with 1,000 samples in a background job, a Plotly scatter with a Pareto outline, click-to-load, and CSV export.</p>
+<p><strong>Acceptance:</strong>
+1. With the reference rules and parameters (module 5.0, depths 14.0/11.9/9.45 locked, 3 + 27 floors, 3 tiers), the tier FSIs are within 1% of the reference study and total FSI is within 0.5%. The generator must also:
+   - reproduce refuge floors {6, 10, 14, 18, 22, 26}
+   - give H = 112.60 m
+   - report 628 ECS required and 377 minimum real cars, with the ground passing at 70.2 ≥ 63
+   - give basement depth = 18.30 m
+2. With calibration on, FSI stays within fsi_max ± 0.10 and lands at the nearest achievable depth step to the target.
+3. The same inputs always give a byte-identical scheme JSON.
+4. Slider-to-regeneration takes &lt; 300 ms for a single scheme on a 7,000 m² site.
+5. Three structurally different DXFs (square, long thin, triangular corner) produce valid schemes or explicit infeasibility reasons.</p>
+<hr />
+<h3 id="appendix-a-whats-specific-and-whats-reusable">Appendix A: what's specific and what's reusable</h3>
+<table>
+<thead>
+<tr>
+<th>Level</th>
+<th>Items</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Project-specific</strong></td>
+<td>G+29, 3 × 9 tiers, 14.0/11.9/9.45 depths, skip at 19/20, 721 cars, porte-cochère styling</td>
+</tr>
+<tr>
+<td><strong>Site-specific</strong></td>
+<td>Entry and exit edges, COP corner, ramp side, 17.8 m forecourt, filleted corner</td>
+</tr>
+<tr>
+<td><strong>Typology-specific</strong> (podium + office tower)</td>
+<td>Fixed core spine, modular leasable skin, depth-stepping as the FSI calibration device, showroom podium, stacked basements, refuge periodicity</td>
+</tr>
+<tr>
+<td><strong>Generally reusable</strong></td>
+<td>Envelope → loop → reserve zones → footprint order; module-based area algebra; the area-category identities (§2.2); height-band fixed-point iteration; per-level parking-system selection; the validation and scoring framework</td>
+</tr>
+</tbody>
+</table>
+<h3 id="appendix-b-correlation-causation-optimisation-and-learned-approximations-8-of-the-brief">Appendix B: correlation, causation, optimisation and learned approximations (§8 of the brief)</h3>
+<ul>
+<li><strong>Causation is known by construction.</strong> The generator <em>is</em> the causal model. Parameter → geometry → metric is deterministic code, so "what does d_max do?" is answered exactly by re-running with d_max changed (a one-at-a-time or Sobol sweep), not by regression.</li>
+<li><strong>Correlation</strong> in sweep data can mislead. Parameters that are coupled through calibration will appear correlated even with no direct link: when FSI is locked, n_floors and depth are anti-correlated <em>because the solver forces it</em>. Always state whether a plot is conditioned on calibration being on.</li>
+<li><strong>Sensitivity analysis.</strong> Morris screening, with about 20 × (k + 1) runs, ranks parameters cheaply. Sobol indices, from about 1,000 × (k + 2) runs, split variance into main effects and interactions. Expected ranking for carpet: n_floors ≈ d_max &gt; module_w &gt; core position &gt; σ.</li>
+<li><strong>Surrogates.</strong> Gradient-boosted trees or a Gaussian process fitted to (params → metrics) are <em>learned approximations</em> for instant preview and for BO once evaluation gets expensive. They must never replace the generator for the final scheme. Display R² and hold-out error.</li>
+<li><strong>Fit lines.</strong> Partial-dependence and SHAP plots show the fitted relationships per parameter. A linear or LOESS fit on the scatter is descriptive only.</li>
+<li><strong>Heuristic rules</strong> are the §3 [R] items: expert shortcuts encoded as deterministic code. <strong>Optimisation</strong> is the search over the parameters those rules expose.</li>
+</ul>
+</article>
+</div>
+</body>
+</html>

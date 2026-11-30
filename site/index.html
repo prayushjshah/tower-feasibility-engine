@@ -1,0 +1,417 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Tower Feasibility Engine</title>
+<meta name="description" content="Generative feasibility for commercial towers: from a plot boundary to a compliant scheme, area statement and IFC model in under a second.">
+<meta property="og:title" content="Tower Feasibility Engine">
+<meta property="og:description" content="From a plot boundary to a compliant podium-and-tower scheme, area statement and BIM model in under a second.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%232c4f86'/%3E%3Cpath d='M9 26V12h5V8h5v4h4v14z' fill='%23fff'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Condensed:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Layout: a long drawing sheet. Live model up top, then the argument in numbered sheets: problem, method, proof, product, roadmap. */
+:root{
+  --bg:#f4f5f3; --paper:#ffffff; --ink:#171c20; --muted:#59646a; --line:#d5dad7; --faint:#e9ecea;
+  --accent:#2c4f86; --accent-soft:#e1e8f3; --mark:#c9463d; --ok:#2e7a4d;
+  --hero:#121a24; --hero-ink:#eef2f6; --hero-muted:#9fb0c2; --hero-line:#2a3646;
+  --f-display:"IBM Plex Sans Condensed","Arial Narrow",Arial,sans-serif;
+  --f-body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --f-mono:"IBM Plex Mono",ui-monospace,Consolas,monospace;
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#111518; --paper:#181d21; --ink:#e6ebe8; --muted:#9aa6ab; --line:#2f3a3d; --faint:#20272a;
+    --accent:#8fb1e6; --accent-soft:#1f2d40; --mark:#ef8a7f; --ok:#6cc08e;
+    --hero:#0b1017; --hero-ink:#eef2f6; --hero-muted:#93a4b6; --hero-line:#223040;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#111518; --paper:#181d21; --ink:#e6ebe8; --muted:#9aa6ab; --line:#2f3a3d; --faint:#20272a;
+  --accent:#8fb1e6; --accent-soft:#1f2d40; --mark:#ef8a7f; --ok:#6cc08e;
+  --hero:#0b1017; --hero-ink:#eef2f6; --hero-muted:#93a4b6; --hero-line:#223040;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{scroll-behavior:smooth}
+@media (prefers-reduced-motion: reduce){html{scroll-behavior:auto}}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 var(--f-body)}
+a{color:var(--accent)}
+.wrap{max-width:1180px;margin:0 auto;padding-inline:24px}
+@media (max-width:600px){.wrap{padding-inline:16px}}
+h1,h2,h3{font-family:var(--f-display);text-wrap:balance;margin:0}
+.eyebrow{font:500 12px var(--f-mono);letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.btn{display:inline-flex;align-items:center;gap:8px;font:600 15px var(--f-body);text-decoration:none;border-radius:6px;padding:11px 18px;border:1px solid transparent}
+.btn.primary{background:var(--mark);color:#fff}
+.btn.primary:hover{filter:brightness(1.08)}
+.btn.ghost{border-color:currentColor;color:inherit}
+.btn:focus-visible,a:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+
+/* nav + hero (always dark: the model reads best on a night sky) */
+.hero{background:var(--hero);color:var(--hero-ink);position:relative;overflow:hidden}
+.hero::before{content:"";position:absolute;inset:0;background-image:linear-gradient(var(--hero-line) 1px,transparent 1px),linear-gradient(90deg,var(--hero-line) 1px,transparent 1px);background-size:48px 48px;opacity:.45;pointer-events:none}
+nav.top{position:relative;display:flex;align-items:center;justify-content:space-between;gap:16px;padding-block:18px;flex-wrap:wrap}
+.logo{display:flex;align-items:center;gap:10px;font:600 17px var(--f-display);color:var(--hero-ink);text-decoration:none;letter-spacing:.01em}
+.logo svg{width:28px;height:28px}
+nav.top ul{display:flex;gap:22px;list-style:none;margin:0;padding:0;flex-wrap:wrap;align-items:center}
+nav.top a{color:var(--hero-muted);text-decoration:none;font-size:14px}
+nav.top a:hover{color:var(--hero-ink)}
+nav.top a.btn{color:#fff;padding:8px 14px;font-size:14px}
+.hero-grid{position:relative;display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:24px 48px;align-items:center;padding-block:40px 64px}
+@media (max-width:900px){.hero-grid{grid-template-columns:minmax(0,1fr);padding-block:24px 48px}}
+.hero .eyebrow{color:var(--hero-muted)}
+.hero h1{font-size:clamp(38px,6vw,68px);line-height:1.02;font-weight:700;letter-spacing:-.01em;margin:14px 0 20px}
+.hero h1 em{font-style:normal;color:#ffb4a8}
+.hero p.lede{font-size:18px;color:var(--hero-muted);max-width:56ch;margin:0 0 28px}
+.cta{display:flex;flex-wrap:wrap;gap:12px}
+.stage{position:relative;aspect-ratio:4/5;max-height:620px;width:100%;border:1px solid var(--hero-line);border-radius:10px;background:radial-gradient(120% 80% at 50% 100%,#1d2a3b 0%,var(--hero) 70%);overflow:hidden}
+.stage canvas{display:block;width:100%;height:100%}
+.stage .tag{position:absolute;left:0;right:0;bottom:0;padding:28px 14px 12px;background:linear-gradient(transparent,rgba(10,15,22,.92) 60%);font:12px var(--f-mono);color:var(--hero-muted);display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.stage .tag b{color:var(--hero-ink);font-weight:500}
+.stage .fallback{position:absolute;inset:0;display:grid;place-items:center;color:var(--hero-muted);font:13px var(--f-mono);text-align:center;padding:24px}
+
+.facts{position:relative;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-top:1px solid var(--hero-line)}
+@media (max-width:760px){.facts{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.fact{padding:22px 18px 26px;border-right:1px solid var(--hero-line)}
+.fact:last-child{border-right:0}
+.fact .v{font:600 34px/1 var(--f-display);font-variant-numeric:tabular-nums}
+.fact .l{color:var(--hero-muted);font-size:14px;margin-top:8px}
+
+/* sheets */
+section.sheet{padding-block:88px 24px}
+@media (max-width:600px){section.sheet{padding-block:56px 8px}}
+.sheet-head{display:grid;grid-template-columns:160px minmax(0,1fr);gap:16px 32px;margin-bottom:36px}
+@media (max-width:760px){.sheet-head{grid-template-columns:minmax(0,1fr)}}
+.sheet-no{font:500 12px var(--f-mono);letter-spacing:.12em;color:var(--mark);text-transform:uppercase;padding-top:10px;border-top:2px solid var(--mark)}
+.sheet-head h2{font-size:clamp(28px,3.6vw,42px);line-height:1.1;font-weight:600}
+.sheet-head p{color:var(--muted);max-width:65ch;margin:14px 0 0;font-size:17px}
+.indent{margin-left:192px}
+@media (max-width:760px){.indent{margin-left:0}}
+
+.steps{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:8px;overflow:hidden}
+@media (max-width:900px){.steps{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:560px){.steps{grid-template-columns:minmax(0,1fr)}}
+.steps li{background:var(--paper);padding:22px 22px 24px;min-width:0}
+.steps .n{font:500 12px var(--f-mono);color:var(--accent)}
+.steps h3{font-size:21px;font-weight:600;margin:8px 0 6px}
+.steps p{margin:0;color:var(--muted);font-size:15px}
+
+.proof{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:28px}
+@media (max-width:900px){.proof{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:6px 0;min-width:0}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:right;padding:11px 18px;border-bottom:1px solid var(--faint);font-variant-numeric:tabular-nums}
+th:first-child,td:first-child{text-align:left}
+th{font:500 12px var(--f-mono);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+tr:last-child td{border-bottom:0}
+td.match{color:var(--ok);font-weight:600}
+.tblwrap{overflow-x:auto}
+.note{color:var(--muted);font-size:14px;margin:14px 18px 10px}
+.checks{list-style:none;margin:0;padding:18px 20px;display:grid;gap:14px}
+.checks li{display:grid;grid-template-columns:auto 1fr;gap:4px 12px}
+.checks .k{font:600 22px/1 var(--f-display);font-variant-numeric:tabular-nums;color:var(--ink);min-width:88px}
+.checks span{color:var(--muted);font-size:14px}
+
+.features{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
+@media (max-width:900px){.features{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:560px){.features{grid-template-columns:minmax(0,1fr)}}
+.feature{border-top:1px solid var(--ink);padding-top:14px}
+.feature h3{font-size:20px;font-weight:600;margin-bottom:6px}
+.feature p{margin:0;color:var(--muted);font-size:15px}
+
+.ifc{margin-top:40px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px;align-items:start}
+@media (max-width:900px){.ifc{grid-template-columns:minmax(0,1fr)}}
+.classes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 18px;font:14px var(--f-mono)}
+.classes div{display:flex;justify-content:space-between;border-bottom:1px solid var(--faint);padding:7px 0;gap:8px}
+.classes b{font-weight:500;color:var(--ink)}
+.classes span{color:var(--muted)}
+
+.who{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
+@media (max-width:900px){.who{grid-template-columns:minmax(0,1fr)}}
+.who .card{padding:22px}
+.who h3{font-size:20px;font-weight:600;margin-bottom:8px}
+.who p{margin:0;color:var(--muted);font-size:15px}
+
+.road{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
+@media (max-width:900px){.road{grid-template-columns:minmax(0,1fr)}}
+.road .col{background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:20px 22px}
+.road .state{display:inline-block;font:500 11px var(--f-mono);letter-spacing:.08em;text-transform:uppercase;padding:3px 8px;border-radius:12px;margin-bottom:10px}
+.road .live{background:color-mix(in srgb,var(--ok) 15%,transparent);color:var(--ok)}
+.road .next{background:var(--accent-soft);color:var(--accent)}
+.road .later{background:var(--faint);color:var(--muted)}
+.road ul{margin:0;padding-left:18px;color:var(--muted);font-size:15px;display:grid;gap:6px}
+
+.team{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px;align-items:center}
+@media (max-width:760px){.team{grid-template-columns:minmax(0,1fr)}}
+.people{display:flex;gap:28px;flex-wrap:wrap}
+.person b{display:block;font:600 22px var(--f-display)}
+.person span{color:var(--muted);font-size:14px}
+
+.closing{margin-top:88px;background:var(--hero);color:var(--hero-ink);border-radius:10px;padding:44px 40px;display:flex;justify-content:space-between;align-items:center;gap:24px;flex-wrap:wrap}
+@media (max-width:600px){.closing{padding:28px 22px}}
+.closing h2{font-size:clamp(26px,3.4vw,38px);font-weight:600;max-width:22ch}
+.closing p{color:var(--hero-muted);margin:10px 0 0;max-width:52ch}
+footer{padding-block:36px 48px;color:var(--muted);font-size:13px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="wrap">
+    <nav class="top" aria-label="Main">
+      <a class="logo" href="#top" id="top"><svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="6" fill="#c9463d"/><path d="M9 26V12h5V8h5v4h4v14z" fill="#fff"/></svg>Tower Feasibility Engine</a>
+      <ul>
+        <li><a href="#how">How it works</a></li>
+        <li><a href="#proof">Proof</a></li>
+        <li><a href="#product">Product</a></li>
+        <li><a href="method.html">Method</a></li>
+        <li><a class="btn primary" href="app.html">Open the live demo</a></li>
+      </ul>
+    </nav>
+
+    <div class="hero-grid">
+      <div>
+        <span class="eyebrow">Generative feasibility for commercial towers</span>
+        <h1>From a plot boundary to a <em>BIM model</em> in under a second.</h1>
+        <p class="lede">Load a plot, set the planning rules, and the engine generates a compliant podium-and-tower scheme. It produces the floor-wise area statement, refuge floors, parking and an IFC model your architects can open in Revit or ArchiCAD.</p>
+        <div class="cta">
+          <a class="btn primary" href="app.html">Open the live demo</a>
+          <a class="btn ghost" href="samples/reference_g29_tower.ifc" download>Download a sample IFC</a>
+        </div>
+      </div>
+      <figure class="stage" style="margin:0" aria-label="Live 3D model of the reference scheme, generated in this page">
+        <canvas id="hero3d"></canvas>
+        <div class="fallback" id="heroFallback" hidden>The live model needs WebGL. Open the demo on a desktop browser to explore it.</div>
+        <figcaption class="tag"><span>Generated live in this page by the engine. Not a rendering.</span><span id="heroStat"><b>G+29</b> · 112.60 m</span></figcaption>
+      </figure>
+    </div>
+
+    <div class="facts" aria-label="Key figures">
+      <div class="fact"><div class="v">&lt;20 ms</div><div class="l">to regenerate a complete scheme from the rules</div></div>
+      <div class="fact"><div class="v">8,931</div><div class="l">BIM elements in the reference model</div></div>
+      <div class="fact"><div class="v">0</div><div class="l">IFC4 schema errors on every scheme tested</div></div>
+      <div class="fact"><div class="v">400</div><div class="l">variants compared per exploration run</div></div>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <section class="sheet" id="problem">
+    <div class="sheet-head">
+      <div class="sheet-no">Sheet 01 · Problem</div>
+      <div>
+        <h2>Feasibility is still drawn by hand, one scheme at a time.</h2>
+        <p>A developer weighing a plot asks one question: what can this land carry? Today the answer is a consultant drawing a single scheme, measuring it floor by floor and typing up the area statement. The study we calibrated against runs to 38 pages for one option. Every change to the FSI, the floor count or the parking strategy means redrawing and re-measuring.</p>
+        <p>So land is bought on one or two options, and the trade-offs between rentable area, height, parking and cost are never seen side by side.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="sheet" id="how">
+    <div class="sheet-head">
+      <div class="sheet-no">Sheet 02 · Method</div>
+      <div>
+        <h2>The rules a consultant applies by hand, written as code.</h2>
+        <p>We took a completed feasibility study for a G+29 commercial tower and reverse-engineered every decision in it: margins, the drive loop, the core, the unit module, the tier steps, the refuge rhythm and the parking split. The engine runs those rules in the same order, every time.</p>
+      </div>
+    </div>
+    <ol class="steps indent">
+      <li><span class="n">01</span><h3>Read the plot</h3><p>A DXF boundary or a drawn polygon. Road edges set the frame, so the building answers its context, not the compass.</p></li>
+      <li><span class="n">02</span><h3>Apply the rules</h3><p>FSI, margins by height band, common plot, refuge, parking ratios and two-wheeler substitution, held as an editable rule set.</p></li>
+      <li><span class="n">03</span><h3>Fit the envelope</h3><p>Margins, drive loop, ramp and common plot are placed first. The podium and tower are fitted inside what is left.</p></li>
+      <li><span class="n">04</span><h3>Solve the FSI</h3><p>Floors are fixed, then unit depth is solved tier by tier until the scheme lands on the permitted FSI, within tolerance.</p></li>
+      <li><span class="n">05</span><h3>Build the BIM</h3><p>Every storey becomes walls, slabs, columns, stairs, lifts, curtain walls, doors and spaces, with materials and properties.</p></li>
+      <li><span class="n">06</span><h3>Explore and export</h3><p>Hundreds of variants are plotted on a Pareto front. The chosen one exports as IFC4 for Revit and ArchiCAD.</p></li>
+    </ol>
+  </section>
+
+  <section class="sheet" id="proof">
+    <div class="sheet-head">
+      <div class="sheet-no">Sheet 03 · Proof</div>
+      <div>
+        <h2>Given only the rules, it reaches the consultant's scheme.</h2>
+        <p>The reference project is a 6,753 m² corner plot in Ahmedabad at FSI 5.40. We gave the engine the plot and the planning rules, not the drawings.</p>
+      </div>
+    </div>
+    <div class="proof indent">
+      <div class="card tblwrap">
+        <table>
+          <thead><tr><th>Measure</th><th>Consultant's study</th><th>Engine</th></tr></thead>
+          <tbody>
+            <tr><td>Floors above ground</td><td>G+29</td><td class="match">G+29</td></tr>
+            <tr><td>Building height</td><td>112.60 m</td><td class="match">112.60 m</td></tr>
+            <tr><td>FSI achieved (±0.10 allowed)</td><td>5.406</td><td>5.390</td></tr>
+            <tr><td>Refuge floors</td><td>6, 10, 14, 18, 22, 26</td><td class="match">6, 10, 14, 18, 22, 26</td></tr>
+            <tr><td>Refuge area (4% minimum)</td><td>4.15%</td><td>4.17%</td></tr>
+            <tr><td>Car parks required</td><td>628</td><td>626</td></tr>
+            <tr><td>Carpet as share of FSI</td><td>77.6%</td><td>75.0%</td></tr>
+          </tbody>
+        </table>
+        <p class="note">Green marks an exact match. Carpet efficiency is 2.6 points lower because this release wraps units around a rectangular plate. The study used an L-shaped plate, which is next on the roadmap.</p>
+      </div>
+      <div class="card">
+        <ul class="checks">
+          <li><span class="k">0</span><span>IFC4 schema and where-rule errors, checked with IfcOpenShell on four very different schemes</span></li>
+          <li><span class="k">8,739</span><span>of 8,739 elements in the reference model produce valid solid geometry</span></li>
+          <li><span class="k">0.6 s</span><span>to write and package the full IFC in the browser</span></li>
+          <li><span class="k">100%</span><span>deterministic: the same plot and rules always give the same scheme, down to the element IDs</span></li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="sheet" id="product">
+    <div class="sheet-head">
+      <div class="sheet-no">Sheet 04 · Product</div>
+      <div>
+        <h2>One tool from land appraisal to the architect's desk.</h2>
+        <p>Everything below runs in the browser today. Nothing is mocked up.</p>
+      </div>
+    </div>
+    <div class="features indent">
+      <div class="feature"><h3>Rules engine</h3><p>Margins, FSI tolerance, common plot, refuge and parking rules are inputs, not code. A new jurisdiction is a new rule set.</p></div>
+      <div class="feature"><h3>FSI solver</h3><p>Fixes the floor count and solves plate depth so the scheme lands on the allowance, instead of guessing and re-measuring.</p></div>
+      <div class="feature"><h3>Live validation</h3><p>Every hard and soft rule is checked on each change, with the failing measure stated in plain numbers.</p></div>
+      <div class="feature"><h3>Scheme explorer</h3><p>Latin-hypercube sweeps of hundreds of variants, a Pareto front for any two metrics, and the parameter ranges that sit on it.</p></div>
+      <div class="feature"><h3>BIM model with cuts</h3><p>A detailed 3D model you can cut into a plan at any storey or a section anywhere along the plot.</p></div>
+      <div class="feature"><h3>IFC export</h3><p>IFC4 with storeys, materials, property sets and doors in real openings. Opens in Revit, ArchiCAD and any IFC viewer.</p></div>
+    </div>
+    <div class="ifc indent">
+      <div>
+        <h3 style="font-size:22px;font-weight:600;margin-bottom:8px">What is in the reference IFC</h3>
+        <p style="color:var(--muted);margin:0 0 14px;font-size:15px">34 storeys from the lower basement to the roof, including the services level. Every element sits on its storey with a material and its use.</p>
+        <a class="btn ghost" href="samples/reference_g29_tower.ifc" download style="color:var(--accent)">Download the sample IFC (6.2 MB)</a>
+      </div>
+      <div class="classes" aria-label="Element counts by IFC class">
+        <div><b>IfcWall</b><span>1,223</span></div><div><b>IfcSpace</b><span>1,088</span></div>
+        <div><b>IfcMember</b><span>1,779</span></div><div><b>IfcPlate</b><span>1,774</span></div>
+        <div><b>IfcDoor</b><span>873</span></div><div><b>IfcColumn</b><span>865</span></div>
+        <div><b>IfcStairFlight</b><span>132</span></div><div><b>IfcCurtainWall</b><span>124</span></div>
+        <div><b>IfcSlab</b><span>101</span></div><div><b>IfcTransportElement</b><span>10</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="sheet" id="who">
+    <div class="sheet-head">
+      <div class="sheet-no">Sheet 05 · Users</div>
+      <div><h2>Built for the people who decide what gets built.</h2></div>
+    </div>
+    <div class="who indent">
+      <div class="card"><h3>Developers and land teams</h3><p>Screen a plot before bidding. See the saleable area, height and parking a site can carry, and how they trade off, before paying for drawings.</p></div>
+      <div class="card"><h3>Architects</h3><p>Start design from a compliant massing and an IFC model instead of a blank sheet. Spend the hours on design, not on area statements.</p></div>
+      <div class="card"><h3>Consultants and lenders</h3><p>Check a proposal against the rules in seconds. The validation panel states what passes, what fails and by how much.</p></div>
+    </div>
+  </section>
+
+  <section class="sheet" id="roadmap">
+    <div class="sheet-head">
+      <div class="sheet-no">Sheet 06 · Roadmap</div>
+      <div><h2>Where it goes next.</h2><p>The first release covers one typology on one rule set. The method is written to generalise; each step below extends it, not rewrites it.</p></div>
+    </div>
+    <div class="road indent">
+      <div class="col"><span class="state live">Working today</span>
+        <ul><li>Podium-and-tower typology</li><li>Ahmedabad commercial rule set</li><li>DXF import, validation, explorer</li><li>3D BIM model, plan and section cuts</li><li>IFC4 export</li></ul></div>
+      <div class="col"><span class="state next">Next</span>
+        <ul><li>L-shaped and courtyard plates</li><li>Rule-set library for more cities</li><li>Cost and revenue model per scheme</li><li>Daylight and orientation scoring</li></ul></div>
+      <div class="col"><span class="state later">After that</span>
+        <ul><li>Residential and mixed-use typologies</li><li>Team workspaces and saved projects</li><li>Revit and ArchiCAD add-ins for round-tripping</li><li>Surrogate models for instant sweeps</li></ul></div>
+    </div>
+  </section>
+
+  <section class="sheet" id="team">
+    <div class="sheet-head">
+      <div class="sheet-no">Sheet 07 · Team</div>
+      <div><h2>ON·O Urbantech, Ahmedabad.</h2><p>We prepare feasibility studies for developers. The reference study was ours, and we built this engine so the next one does not have to be drawn by hand.</p></div>
+    </div>
+    <div class="team indent">
+      <div class="people">
+        <div class="person"><b>Prayush Shah</b><span>ON·O Urbantech</span></div>
+        <div class="person"><b>Udit Shah</b><span>ON·O Urbantech</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="closing" aria-label="Try it">
+    <div>
+      <h2>Move a slider and watch the tower rebuild itself.</h2>
+      <p>The demo opens on the anonymised reference project. Change the floors, the tiers or the parking strategy, then export the IFC.</p>
+    </div>
+    <div class="cta"><a class="btn primary" href="app.html">Open the live demo</a><a class="btn ghost" href="method.html">Read the method</a></div>
+  </section>
+
+  <footer>
+    <span>© 2026 ON·O Urbantech. The reference project is anonymised and used with its figures only.</span>
+    <span>Samples: <a href="samples/reference_g29_tower.ifc" download>IFC</a> · <a href="samples/reference_plot.dxf" download>reference plot DXF</a> · <a href="samples/demo_corner_plot.dxf" download>demo plot DXF</a></span>
+  </footer>
+</main>
+
+<script src="engine.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+"use strict";
+// Hero: build the reference scheme with the real engine and show its façade, slabs and site, turning slowly.
+(function () {
+  const canvas = document.getElementById("hero3d"), stage = canvas.parentElement;
+  const fail = () => { document.getElementById("heroFallback").hidden = false; canvas.hidden = true; };
+  if (!window.THREE || !window.Engine) return fail();
+  let renderer;
+  try { renderer = new THREE.WebGLRenderer({canvas, antialias: true, alpha: true}); } catch (e) { return fail(); }
+  renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+  const E = window.Engine, site = E.referenceSite(), S = E.build(site, {...E.DEFAULTS}), M = E.buildBIM(S, site);
+  document.getElementById("heroStat").innerHTML = `<b>G+${S.fl.length - 1}</b> · ${S.H.toFixed(2)} m · FSI ${(S.FSI / S.A).toFixed(2)} · ${M.elements.length.toLocaleString("en-US")} elements`;
+  const scene = new THREE.Scene();
+  scene.add(new THREE.HemisphereLight(0xdfe8ff, 0x1b2430, 0.9));
+  const sun = new THREE.DirectionalLight(0xffe2c4, 0.9); sun.position.set(-160, 120, 140); scene.add(sun);
+  const cam = new THREE.PerspectiveCamera(30, 1, 1, 4000);
+  const pts = site.pts, cx = pts.reduce((s, q) => s + q[0], 0) / pts.length, cy = pts.reduce((s, q) => s + q[1], 0) / pts.length;
+  const keep = new Set(["facade", "structure", "site", "core"]);
+  const buckets = {};
+  M.elements.forEach(el => { if (!el.solids || !keep.has(el.layer) || el.storey < 0) return; if (M.storeys[el.storey].elev < -0.5) return; (buckets[el.style] = buckets[el.style] || []).push(el); });
+  function pushSolid(sol, out) {
+    const {prof, holes, o, ax, rx, h} = sol;
+    const yv = [ax[1] * rx[2] - ax[2] * rx[1], ax[2] * rx[0] - ax[0] * rx[2], ax[0] * rx[1] - ax[1] * rx[0]];
+    const P = (x, y, t) => out.push(o[0] + x * rx[0] + y * yv[0] + t * ax[0] - cx, o[2] + x * rx[2] + y * yv[2] + t * ax[2], -(o[1] + x * rx[1] + y * yv[1] + t * ax[1] - cy));
+    const hl = holes || [], all = prof.concat(...hl);
+    const faces = prof.length === 4 && !hl.length ? [[0, 1, 2], [0, 2, 3]] : THREE.ShapeUtils.triangulateShape(prof.map(q => new THREE.Vector2(q[0], q[1])), hl.map(r => r.map(q => new THREE.Vector2(q[0], q[1]))));
+    faces.forEach(f => {
+      let A = all[f[0]], B = all[f[1]], C = all[f[2]];
+      if ((B[0] - A[0]) * (C[1] - A[1]) - (B[1] - A[1]) * (C[0] - A[0]) < 0) [B, C] = [C, B];
+      P(A[0], A[1], h); P(B[0], B[1], h); P(C[0], C[1], h); P(A[0], A[1], 0); P(C[0], C[1], 0); P(B[0], B[1], 0);
+    });
+    [prof, ...hl].forEach(r => { for (let i = 0; i < r.length; i++) { const a = r[i], b = r[(i + 1) % r.length]; P(a[0], a[1], 0); P(b[0], b[1], 0); P(b[0], b[1], h); P(a[0], a[1], 0); P(b[0], b[1], h); P(a[0], a[1], h); } });
+  }
+  const root = new THREE.Group(); scene.add(root);
+  const tint = {glass: [0.33, 0.47, 0.6], spandrel: [0.13, 0.16, 0.2], alu: [0.55, 0.58, 0.62], concrete: [0.72, 0.72, 0.7], hardscape: [0.3, 0.33, 0.36], landscape: [0.33, 0.5, 0.3]};
+  Object.entries(buckets).forEach(([style, list]) => {
+    const pos = []; list.forEach(el => el.solids.forEach(s => pushSolid(s, pos)));
+    const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals();
+    const st = E.STYLES[style], c = tint[style] || st.rgb;
+    const glass = style === "glass" || style === "glassRail";
+    root.add(new THREE.Mesh(g, new THREE.MeshLambertMaterial({color: new THREE.Color().setRGB(c[0], c[1], c[2]), transparent: glass, opacity: glass ? 0.82 : 1, emissive: glass ? new THREE.Color(0x0b2a44) : new THREE.Color(0x000000)})));
+  });
+  // warm windows: a lit core behind the glass reads as an occupied tower
+  const H = S.H, R = Math.max(...pts.map(q => Math.hypot(q[0] - cx, q[1] - cy)));
+  const target = new THREE.Vector3(0, H * 0.47, 0);
+  function size() { const w = stage.clientWidth, h = stage.clientHeight; if (!w || !h) return; renderer.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); }
+  size(); new ResizeObserver(() => { size(); draw(); }).observe(stage);
+  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let ang = -0.75, visible = true, last = performance.now();
+  function draw() {
+    const d = Math.max(H * 2.15, R * 3.6) / Math.min(1, cam.aspect * 1.35);
+    cam.position.set(Math.cos(ang) * d, H * 0.62, Math.sin(ang) * d); cam.lookAt(target);
+    renderer.render(scene, cam);
+  }
+  function loop(t) { if (visible && !reduce) { ang += (t - last) * 0.00006; draw(); } last = t; requestAnimationFrame(loop); }
+  new IntersectionObserver(es => { visible = es[0].isIntersecting; }).observe(stage);
+  draw(); requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
