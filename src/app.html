@@ -1,0 +1,940 @@
+<title>Tower Feasibility Engine</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans+Condensed:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Layout: a drafting desk in three panes. Controls on the left, the drawing sheet in the centre, the schedule and checks on the right. */
+:root{
+  --bg:#e9ecea; --panel:#f6f7f5; --sheet:#ffffff; --ink:#1c2226; --muted:#5b666c; --line:#cdd3d0; --faint:#e4e8e6;
+  --accent:#2c4f86; --accent-soft:#dfe7f3;
+  --ok:#2e7a4d; --ok-soft:#dcefe3; --warn:#9a6414; --warn-soft:#f6ead2; --bad:#b8352a; --bad-soft:#f7dfdc;
+  --office:#f2e4b3; --showroom:#ecbdb6; --passage:#cfe1f2; --core:#e5c36b; --cop:#d2e8c9; --ramp:#cdb48c; --road:#dde1df; --envelope:#c9463d; --bsmt:#7e888d; --refuge:#b7a7d6;
+  --t1:#2c4f86; --t2:#c05a2c; --t3:#2e7a4d; --t4:#8a4fa3;
+  --f-display:"IBM Plex Sans Condensed","Arial Narrow",Arial,sans-serif;
+  --f-body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --f-mono:"IBM Plex Mono",ui-monospace,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#131719; --panel:#1a1f22; --sheet:#1f2528; --ink:#e4e9e6; --muted:#98a4a9; --line:#34403f; --faint:#262d30;
+    --accent:#8fb1e6; --accent-soft:#233349;
+    --ok:#6cc08e; --ok-soft:#1c3226; --warn:#e0b060; --warn-soft:#3a2f1a; --bad:#ef8a7f; --bad-soft:#3d2220;
+    --office:#5b5232; --showroom:#6a3f3a; --passage:#2b4257; --core:#7b6428; --cop:#2e4a2b; --ramp:#5b4a31; --road:#2a3033; --envelope:#ef7a70; --bsmt:#a6b0b4; --refuge:#5a4c7c;
+    --t1:#8fb1e6; --t2:#f0986b; --t3:#6cc08e; --t4:#c79be0;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#131719; --panel:#1a1f22; --sheet:#1f2528; --ink:#e4e9e6; --muted:#98a4a9; --line:#34403f; --faint:#262d30;
+  --accent:#8fb1e6; --accent-soft:#233349;
+  --ok:#6cc08e; --ok-soft:#1c3226; --warn:#e0b060; --warn-soft:#3a2f1a; --bad:#ef8a7f; --bad-soft:#3d2220;
+  --office:#5b5232; --showroom:#6a3f3a; --passage:#2b4257; --core:#7b6428; --cop:#2e4a2b; --ramp:#5b4a31; --road:#2a3033; --envelope:#ef7a70; --bsmt:#a6b0b4; --refuge:#5a4c7c;
+  --t1:#8fb1e6; --t2:#f0986b; --t3:#6cc08e; --t4:#c79be0;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{background:var(--bg);color:var(--ink);font:14px/1.45 var(--f-body);margin:0}
+.wrap{padding-inline:16px;padding-block:14px 28px;max-width:1680px;margin:0 auto}
+header.top{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px 24px;padding-bottom:12px;border-bottom:1px solid var(--line);margin-bottom:14px}
+.brand h1{font:600 26px/1.1 var(--f-display);letter-spacing:.01em;margin:0;text-wrap:balance}
+.brand p{margin:4px 0 0;color:var(--muted);max-width:70ch}
+.actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button,.filebtn{font:500 13px var(--f-body);color:var(--ink);background:var(--sheet);border:1px solid var(--line);border-radius:6px;padding:7px 12px;cursor:pointer}
+button:hover,.filebtn:hover{border-color:var(--accent)}
+button.primary{background:var(--accent);border-color:var(--accent);color:var(--sheet)}
+button:focus-visible,.filebtn:focus-within,select:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.filebtn input{position:absolute;width:1px;height:1px;opacity:0}
+.filebtn{position:relative;display:inline-block}
+.status{font:12px var(--f-mono);color:var(--muted)}
+
+.grid{display:grid;grid-template-columns:300px minmax(0,1fr) 340px;gap:14px;align-items:start}
+@media (max-width:1180px){.grid{grid-template-columns:280px minmax(0,1fr)}.right{grid-column:1 / -1}}
+@media (max-width:760px){.grid{grid-template-columns:minmax(0,1fr)}}
+
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:8px;min-width:0}
+.left{padding:6px 0}
+details.grp{border-bottom:1px solid var(--line)}
+details.grp:last-child{border-bottom:0}
+details.grp summary{font:600 12px var(--f-body);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);padding:10px 14px;cursor:pointer;list-style:none;display:flex;justify-content:space-between}
+details.grp summary::after{content:"+";font-family:var(--f-mono)}
+details.grp[open] summary::after{content:"−"}
+.ctl{display:grid;grid-template-columns:1fr auto;gap:2px 8px;padding:5px 14px 7px}
+.ctl label{font-size:13px}
+.ctl output{font:12px var(--f-mono);font-variant-numeric:tabular-nums;color:var(--accent);text-align:right}
+.ctl input[type=range]{grid-column:1 / -1;width:100%;accent-color:var(--accent);margin:2px 0 0}
+.ctl select{grid-column:1 / -1;font:13px var(--f-body);color:var(--ink);background:var(--sheet);border:1px solid var(--line);border-radius:5px;padding:5px}
+.ctl.chk{grid-template-columns:auto 1fr;align-items:center}
+.ctl.chk input{accent-color:var(--accent)}
+.note{font-size:12px;color:var(--muted);padding:4px 14px 10px;margin:0}
+.edges{padding:2px 14px 10px;display:grid;gap:4px}
+.edge-row{display:grid;grid-template-columns:auto 1fr auto;gap:8px;align-items:center;font:12px var(--f-mono)}
+.edge-row select{font:12px var(--f-body);background:var(--sheet);color:var(--ink);border:1px solid var(--line);border-radius:4px;padding:2px 4px}
+.swatch{width:10px;height:10px;border-radius:2px;display:inline-block}
+
+.centre{display:flex;flex-direction:column;min-width:0}
+.tabs{display:flex;gap:2px;padding:6px 8px 0;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.tabs button{border:0;border-bottom:2px solid transparent;border-radius:0;background:none;color:var(--muted);padding:8px 12px;font-weight:600}
+.tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--accent)}
+.view{padding:12px;min-width:0}
+.sheet{background:var(--sheet);border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.sheet svg{display:block;width:100%;height:auto}
+.caption{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12px;color:var(--muted);margin-top:8px}
+.caption span{display:inline-flex;align-items:center;gap:6px}
+svg text{font-family:var(--f-body);fill:var(--ink)}
+svg .mono{font-family:var(--f-mono)}
+svg .muted{fill:var(--muted)}
+.edge-hit{stroke:transparent;stroke-width:4;cursor:pointer;fill:none}
+.edge-hit:hover{stroke:var(--accent);stroke-opacity:.35}
+
+.right{padding:14px;display:flex;flex-direction:column;gap:16px}
+.right h2{font:600 12px var(--f-body);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:0 0 8px}
+.kpis{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.kpi{background:var(--sheet);border:1px solid var(--line);border-radius:6px;padding:9px 10px;min-width:0}
+.kpi .v{font:600 20px/1.1 var(--f-display);font-variant-numeric:tabular-nums}
+.kpi .l{font-size:12px;color:var(--muted)}
+.kpi .r{font:11px var(--f-mono);color:var(--muted);margin-top:2px}
+table{border-collapse:collapse;width:100%;font-size:12.5px}
+th,td{padding:4px 6px;text-align:right;border-bottom:1px solid var(--faint);font-variant-numeric:tabular-nums;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+th{font-weight:600;color:var(--muted);font-size:11.5px}
+td.mono{font-family:var(--f-mono)}
+.tblwrap{overflow-x:auto}
+.checks{display:flex;flex-direction:column;gap:6px}
+.check{display:grid;grid-template-columns:auto 1fr;gap:2px 8px;align-items:baseline;font-size:13px}
+.pill{font:600 10.5px var(--f-mono);letter-spacing:.04em;padding:2px 6px;border-radius:10px;text-transform:uppercase}
+.pill.pass{background:var(--ok-soft);color:var(--ok)}
+.pill.fail{background:var(--bad-soft);color:var(--bad)}
+.pill.warn{background:var(--warn-soft);color:var(--warn)}
+.pill.info{background:var(--accent-soft);color:var(--accent)}
+.check .d{grid-column:2;font-size:12px;color:var(--muted)}
+.banner{border-radius:6px;padding:8px 10px;font-size:13px}
+.banner.bad{background:var(--bad-soft);color:var(--bad)}
+.banner.ok{background:var(--ok-soft);color:var(--ok)}
+.explore-bar{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin-bottom:10px}
+.explore-bar label{font-size:12px;color:var(--muted);display:flex;gap:6px;align-items:center}
+.explore-bar select,.explore-bar input{font:13px var(--f-body);background:var(--sheet);color:var(--ink);border:1px solid var(--line);border-radius:5px;padding:4px 6px}
+.explore-bar input{width:72px}
+.pt{cursor:pointer}
+.pt:hover{stroke:var(--ink);stroke-width:1.5}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;margin-top:12px}
+@media (max-width:900px){.two{grid-template-columns:minmax(0,1fr)}}
+.small{font-size:12px;color:var(--muted)}
+.tour{display:flex;gap:12px 20px;align-items:flex-start;background:var(--accent-soft);border:1px solid var(--line);border-radius:8px;padding:12px 14px;margin-bottom:14px}
+.tour ol{margin:0;padding-left:20px;display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:6px 24px;flex:1;min-width:0;font-size:13px}
+.tour b{font-weight:600}
+.v3bar{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin-bottom:10px;font-size:12.5px;color:var(--muted)}
+.v3bar label{display:flex;gap:6px;align-items:center}
+.v3bar select{font:13px var(--f-body);background:var(--sheet);color:var(--ink);border:1px solid var(--line);border-radius:5px;padding:4px 6px;max-width:100%}
+.v3bar input[type=checkbox]{accent-color:var(--accent)}
+.v3bar .rng input{width:130px;accent-color:var(--accent)}
+.v3bar.layers button{padding:4px 10px;font-size:12px}
+.v3bar.layers button[aria-pressed=false]{opacity:.5;text-decoration:line-through}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.seg button{border:0;border-radius:0;padding:6px 14px}
+.seg button[aria-pressed=true]{background:var(--accent);color:var(--sheet)}
+.viewer{position:relative;height:min(68vh,640px);min-height:360px;margin-bottom:10px}
+.viewer canvas{display:block;width:100%;height:100%}
+.v3hint{position:absolute;left:10px;bottom:8px;font:11px var(--f-mono);color:var(--muted);pointer-events:none}
+h2.sub{font:600 12px var(--f-body);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:0 0 6px}
+.mono{font-family:var(--f-mono)}
+@media (prefers-reduced-motion: reduce){*{transition:none!important}}
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <div class="brand">
+      <h1>Tower Feasibility Engine</h1>
+      <p>Deterministic podium-and-tower generator, calibrated on a completed G+29 feasibility study. Every slider regenerates the scheme from the rules. It never stretches the last drawing.</p>
+    </div>
+    <div class="actions">
+      <label class="filebtn">Load DXF site<input id="dxf" type="file" accept=".dxf"></label>
+      <button id="resetRef">Reference plot</button>
+      <button id="copyJson">Copy scheme JSON</button>
+      <span class="status" id="status"></span>
+    </div>
+  </header>
+
+  <div class="tour" id="tour">
+    <ol>
+      <li><b>Move a slider.</b> Try Office floors or Depth step per tier. The whole scheme is rebuilt from the rules and the FSI is re-solved.</li>
+      <li><b>Open “3D model &amp; IFC”.</b> Orbit the BIM model, then switch to Plan or Section to cut it at any level.</li>
+      <li><b>Export IFC.</b> Open the file in Revit or ArchiCAD. Walls, slabs, doors, stairs and curtain walls arrive as real elements.</li>
+      <li><b>Load your own plot.</b> “Load DXF site” reads a closed boundary polyline. Click its edges to mark the roads.</li>
+    </ol>
+    <button id="tourClose" aria-label="Hide the getting-started steps">Got it</button>
+  </div>
+
+  <div class="grid">
+    <aside class="panel left" id="controls" aria-label="Parameters"></aside>
+
+    <main class="panel centre">
+      <div class="tabs" role="tablist">
+        <button role="tab" id="tab-plan" aria-selected="true" data-v="plan">Site plan</button>
+        <button role="tab" id="tab-3d" aria-selected="false" data-v="3d">3D model &amp; IFC</button>
+        <button role="tab" id="tab-section" aria-selected="false" data-v="section">Section &amp; schedule</button>
+        <button role="tab" id="tab-explore" aria-selected="false" data-v="explore">Explore variants</button>
+      </div>
+      <section class="view" id="v-plan">
+        <div class="sheet" id="plan"></div>
+        <div class="caption" id="planLegend"></div>
+        <p class="small">Click a plot edge to change its role: neighbour, prime road or secondary road. The frame of the building follows the prime road, not true north.</p>
+      </section>
+      <section class="view" id="v-3d" hidden>
+        <div class="v3bar">
+          <div class="seg" role="group" aria-label="View">
+            <button id="m-3d" aria-pressed="true">3D</button><button id="m-plan" aria-pressed="false">Plan</button><button id="m-section" aria-pressed="false">Section</button>
+          </div>
+          <label>Plan cut at <select id="cutStorey"></select></label>
+          <label><input type="checkbox" id="cutPlanOn"> Cut plan in 3D</label>
+          <label>Section <select id="secAxis"><option value="u">A, across the frontage</option><option value="n">B, along the frontage</option></select></label>
+          <label class="rng">Position <input type="range" id="secPos" min="0" max="1" step="0.005" value="0.5"></label>
+          <label><input type="checkbox" id="secFlip"> Flip</label>
+          <label><input type="checkbox" id="cutSecOn"> Cut section in 3D</label>
+        </div>
+        <div class="v3bar layers" id="layerBar"></div>
+        <div class="viewer sheet" id="viewer"><div class="v3hint" id="v3hint">Drag to orbit · right-drag to pan · scroll to zoom</div></div>
+        <div class="v3bar">
+          <button class="primary" id="exportIfc">Export IFC for Revit / ArchiCAD</button>
+          <span class="status" id="v3status"></span>
+        </div>
+        <div class="two">
+          <div><h2 class="sub">BIM elements</h2><div class="tblwrap" id="bimTbl"></div></div>
+          <div><h2 class="sub">How the export is built</h2>
+            <p class="small">IFC4 Reference View, metres, one storey per level including basements, the services level and the roof. Walls, slabs, columns, stairs, ramps, lifts, curtain walls with mullions and panels, doors in real openings, and spaces for every unit, passage, shaft and parking bay. Each element carries a material, and each space carries its use and area.</p>
+            <p class="small">The file downloads as a zip holding one <span class="mono">.ifc</span>. Unzip it and open the <span class="mono">.ifc</span> in Revit (Open › IFC) or ArchiCAD (Open › IFC). Renaming the zip to <span class="mono">.ifczip</span> also works.</p>
+          </div>
+        </div>
+      </section>
+      <section class="view" id="v-section" hidden>
+        <div class="sheet" id="section"></div>
+        <h2 style="font:600 12px var(--f-body);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:16px 0 6px">Floor-wise area schedule</h2>
+        <div class="tblwrap" id="schedule"></div>
+      </section>
+      <section class="view" id="v-explore" hidden>
+        <div class="explore-bar">
+          <button class="primary" id="runExplore">Generate variants</button>
+          <label>Count <input id="exN" type="number" min="50" max="1500" step="50" value="400"></label>
+          <label>Seed <input id="exSeed" type="number" value="7"></label>
+          <span class="status" id="exStatus">Latin hypercube over office floors, tiers, depth step, podium floors, unit width, leasable faces, two-wheeler share and position.</span>
+        </div>
+        <div class="explore-bar">
+          <label>X <select id="exX"></select><select id="exXd"><option value="max">maximise</option><option value="min">minimise</option></select></label>
+          <label>Y <select id="exY"></select><select id="exYd"><option value="max">maximise</option><option value="min">minimise</option></select></label>
+          <label><input type="checkbox" id="exFit" checked> Linear fit</label>
+        </div>
+        <div class="sheet" id="scatter"></div>
+        <div class="caption" id="scLegend"></div>
+        <div class="two">
+          <div><h2 style="font:600 12px var(--f-body);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:0 0 6px">Parameter ranges on the Pareto front</h2><div class="tblwrap" id="paretoTbl"><p class="small">Run the explorer to see which parameter ranges sit on the trade-off frontier.</p></div></div>
+          <div><h2 style="font:600 12px var(--f-body);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:0 0 6px">Selected variant</h2><div id="selInfo" class="small">Click a point to load that variant into the sliders and the drawings.</div></div>
+        </div>
+      </section>
+    </main>
+
+    <aside class="panel right" aria-label="Results">
+      <div id="banner"></div>
+      <div><h2>Scheme</h2><div class="kpis" id="kpis"></div></div>
+      <div><h2>Tiers</h2><div class="tblwrap" id="tiers"></div></div>
+      <div><h2>Parking</h2><div class="tblwrap" id="parking"></div></div>
+      <div><h2>Validation</h2><div class="checks" id="checks"></div></div>
+    </aside>
+  </div>
+</div>
+
+<script src="engine.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script>
+"use strict";
+// ---------------------------------------------------------------- engine (engine.js)
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const {polyArea, dist, rectPts, edgeNormal, mulberry32, hashStr, fmt, pct, referenceSite, REF, DEFAULTS, build, generate, STAIR_L} = Engine;
+
+// ---------------------------------------------------------------- parameters
+const SCHEMA = [
+  ["Rules", [
+    {k: "fsi", l: "Permissible FSI", min: 1, max: 8, step: 0.05, d: 2},
+    {k: "tol", l: "FSI tolerance ±", min: 0, max: 0.2, step: 0.01, d: 2},
+    {k: "mPrime", l: "Margin, prime road", min: 0, max: 20, step: 0.5, d: 1, u: " m"},
+    {k: "mSec", l: "Margin, secondary road", min: 0, max: 20, step: 0.5, d: 1, u: " m"},
+    {k: "mNb", l: "Margin, neighbours", min: 0, max: 20, step: 0.5, d: 1, u: " m"},
+    {k: "hMax", l: "Height limit (0 = none)", min: 0, max: 200, step: 1, d: 0, u: " m"},
+    {k: "copRatio", l: "Common plot", min: 0, max: 0.2, step: 0.005, pct: 1},
+    {k: "refPct", l: "Refuge, share of FSI", min: 0, max: 0.08, step: 0.005, pct: 1},
+    {k: "refFirst", l: "First refuge near", min: 15, max: 40, step: 0.5, d: 1, u: " m"},
+    {k: "refSpacing", l: "Refuge spacing", min: 8, max: 25, step: 0.5, d: 1, u: " m"},
+  ]],
+  ["Parking", [
+    {k: "parkRatio", l: "Parking area, share of FSI", min: 0.2, max: 1, step: 0.01, pct: 0},
+    {k: "carArea", l: "Area per car park", min: 20, max: 40, step: 0.5, d: 1, u: " m²"},
+    {k: "groundShare", l: "Required at grade", min: 0, max: 0.3, step: 0.01, pct: 0},
+    {k: "twMax", l: "Two-wheeler substitution cap", min: 0, max: 0.5, step: 0.01, pct: 0},
+    {k: "twPerCar", l: "Two-wheelers per car park", min: 1, max: 4, step: 0.5, d: 1},
+    {k: "twShare", l: "Two-wheeler share used", min: 0, max: 0.5, step: 0.01, pct: 0},
+    {k: "ground2W", l: "Two-wheelers at grade", min: 0, max: 200, step: 1, d: 0},
+    {k: "bsmtOff", l: "Basement offset from boundary", min: 0, max: 6, step: 0.5, d: 1, u: " m"},
+    {k: "carSys", l: "Basement car system", type: "select", opts: [["stack", "Stacked, 19 m² per car"], ["single", "Single, 30 m² per car"]]},
+  ]],
+  ["Massing", [
+    {k: "podN", l: "Podium floors incl. ground", min: 1, max: 5, step: 1, d: 0},
+    {k: "floors", l: "Office floors", min: 3, max: 60, step: 1, d: 0},
+    {k: "auto", l: "Solve office floors automatically", type: "check"},
+    {k: "tiers", l: "Tiers", min: 1, max: 4, step: 1, d: 0},
+    {k: "sigma", l: "Depth step per tier", min: 0, max: 0.3, step: 0.01, pct: 0},
+    {k: "dMax", l: "Max unit depth", min: 6, max: 20, step: 0.5, d: 1, u: " m"},
+    {k: "podExt", l: "Podium beyond tower", min: 0, max: 12, step: 0.5, d: 1, u: " m"},
+    {k: "bias", l: "Position along frontage", min: 0, max: 1, step: 0.05, pct: 0},
+  ]],
+  ["Plate", [
+    {k: "sides", l: "Leasable faces", type: "select", opts: [[3, "Three faces, core on the rear"], [4, "Four faces, core inside"], [2, "Front and back only"]]},
+    {k: "moduleW", l: "Unit width", min: 3.5, max: 9, step: 0.1, d: 2, u: " m"},
+    {k: "corr", l: "Passage width", min: 1.8, max: 3.5, step: 0.1, d: 1, u: " m"},
+    {k: "exempt", l: "Shafts & ducts per floor", min: 150, max: 800, step: 10, d: 0, u: " m²"},
+    {k: "aLift", l: "FSI area per lift", min: 2000, max: 5000, step: 100, d: 0, u: " m²"},
+  ]],
+  ["Heights", [
+    {k: "ftfG", l: "Ground floor", min: 3.5, max: 6, step: 0.05, d: 2, u: " m"},
+    {k: "ftfP", l: "Podium floor", min: 3.3, max: 5.5, step: 0.05, d: 2, u: " m"},
+    {k: "ftfO", l: "Office floor", min: 3.0, max: 4.5, step: 0.05, d: 2, u: " m"},
+    {k: "skip", l: "Skip floor above floor (0 = none)", min: 0, max: 60, step: 1, d: 0},
+    {k: "hAllow", l: "Plinth & parapet allowance", min: 0, max: 2, step: 0.05, d: 2, u: " m"},
+    {k: "rampSlope", l: "Ramp gradient, 1 in", min: 5, max: 12, step: 0.5, d: 1},
+  ]],
+];
+
+// ---------------------------------------------------------------- state & controls
+const state = {site: referenceSite(), p: {...DEFAULTS}, S: null, explore: null, sel: -1};
+
+function buildControls() {
+  const host = $("#controls");
+  let html = "";
+  SCHEMA.forEach(([g, items], gi) => {
+    html += `<details class="grp"${gi === 0 || gi === 2 ? " open" : ""}><summary>${g}</summary>`;
+    for (const it of items) {
+      const id = "p-" + it.k;
+      if (it.type === "select") html += `<div class="ctl"><label for="${id}">${it.l}</label><span></span><select id="${id}">${it.opts.map(o => `<option value="${o[0]}">${o[1]}</option>`).join("")}</select></div>`;
+      else if (it.type === "check") html += `<div class="ctl chk"><input type="checkbox" id="${id}"><label for="${id}">${it.l}</label></div>`;
+      else html += `<div class="ctl"><label for="${id}">${it.l}</label><output id="${id}-o" for="${id}"></output><input type="range" id="${id}" min="${it.min}" max="${it.max}" step="${it.step}"></div>`;
+    }
+    if (g === "Rules") html += `<p class="note">Defaults are the confirmed rules of the reference project. Ducts and shafts are never counted in FSI.</p>`;
+    html += `</details>`;
+  });
+  html += `<details class="grp" open><summary>Plot edges</summary><div class="edges" id="edges"></div></details>`;
+  host.innerHTML = html;
+  SCHEMA.forEach(([, items]) => items.forEach(it => {
+    const el = $("#p-" + it.k);
+    el.addEventListener("input", () => {
+      state.p[it.k] = it.type === "check" ? el.checked : it.type === "select" ? (isNaN(+el.value) ? el.value : +el.value) : +el.value;
+      syncOutputs(); schedule();
+    });
+  }));
+  syncControls();
+}
+function syncControls() {
+  SCHEMA.forEach(([, items]) => items.forEach(it => {
+    const el = $("#p-" + it.k);
+    if (it.type === "check") el.checked = !!state.p[it.k]; else el.value = state.p[it.k];
+  }));
+  syncOutputs();
+}
+function syncOutputs() {
+  SCHEMA.forEach(([, items]) => items.forEach(it => {
+    const o = $("#p-" + it.k + "-o"); if (!o) return;
+    const v = state.p[it.k];
+    o.textContent = it.pct !== undefined ? (v * 100).toFixed(it.pct) + "%" : fmt(v, it.d) + (it.u || "");
+  }));
+  $("#p-floors").disabled = !!state.p.auto;
+}
+const ROLE_NEXT = {neighbour: "prime", prime: "secondary", secondary: "neighbour"};
+function setRole(i, role) {
+  const roles = state.site.roles;
+  if (role === "prime") roles.forEach((r, j) => { if (r === "prime") roles[j] = "neighbour"; });
+  roles[i] = role;
+  if (!roles.includes("prime")) roles[i === 0 ? 1 : 0] = "prime";
+  schedule();
+}
+function renderEdges() {
+  const s = state.site;
+  $("#edges").innerHTML = s.pts.map((a, i) => {
+    const b = s.pts[(i + 1) % s.pts.length];
+    return `<div class="edge-row"><span class="mono">E${i + 1}</span><span>${fmt(dist(a, b), 2)} m</span><select data-e="${i}" aria-label="Role of edge ${i + 1}">${["neighbour", "prime", "secondary"].map(r => `<option value="${r}"${s.roles[i] === r ? " selected" : ""}>${r === "prime" ? "Prime road" : r === "secondary" ? "Secondary road" : "Neighbour"}</option>`).join("")}</select></div>`;
+  }).join("");
+  document.querySelectorAll("#edges select").forEach(el => el.addEventListener("change", () => setRole(+el.dataset.e, el.value)));
+}
+
+let pending = false;
+function schedule() { if (pending) return; pending = true; requestAnimationFrame(() => { pending = false; regenerate(); }); }
+function regenerate() {
+  const t0 = performance.now();
+  state.S = generate(state.site, state.p);
+  renderAll();
+  $("#status").textContent = `Regenerated in ${fmt(performance.now() - t0, 0)} ms`;
+  V3.dirty = true;
+  if (!$("#v-3d").hidden) { clearTimeout(V3.timer); V3.timer = setTimeout(build3D, 250); }
+}
+
+// ---------------------------------------------------------------- rendering: plan
+function renderPlan() {
+  const S = state.S, site = state.site, pts = site.pts;
+  const xs = pts.map(q => q[0]), ys = pts.map(q => q[1]);
+  const pad = 20, minx = Math.min(...xs) - pad, maxx = Math.max(...xs) + pad, miny = Math.min(...ys) - pad, maxy = Math.max(...ys) + pad;
+  const w = maxx - minx, h = maxy - miny, fs = Math.max(w, h) / 48;
+  const T = q => [(q[0] - minx).toFixed(2), (maxy - q[1]).toFixed(2)];
+  const path = P => "M" + P.map(q => T(q).join(",")).join("L") + "Z";
+  const W = q => S.fr.toW(q), rectW = r => rectPts(r).map(W);
+  let g = "";
+  // roads
+  pts.forEach((a, i) => {
+    if (site.roles[i] === "neighbour") return;
+    const b = pts[(i + 1) % pts.length], n = edgeNormal(a, b), k = site.roles[i] === "prime" ? 10 : 7;
+    g += `<path d="${path([a, b, [b[0] - n[0] * k, b[1] - n[1] * k], [a[0] - n[0] * k, a[1] - n[1] * k]])}" fill="var(--road)"/>`;
+  });
+  g += `<path d="${path(pts)}" fill="var(--sheet)" stroke="var(--ink)" stroke-width="${fs * 0.1}"/>`;
+  if (S.bs && S.bs.length) g += `<path d="${path(S.bs.map(W))}" fill="none" stroke="var(--bsmt)" stroke-width="${fs * 0.07}" stroke-dasharray="${fs * 0.15} ${fs * 0.25}"/>`;
+  if (S.cop && S.cop.length) g += `<path d="${path(S.cop.map(W))}" fill="var(--cop)" stroke="var(--ok)" stroke-width="${fs * 0.05}"/>`;
+  if (S.env && S.env.length) g += `<path d="${path(S.env.map(W))}" fill="none" stroke="var(--envelope)" stroke-width="${fs * 0.08}" stroke-dasharray="${fs * 0.6} ${fs * 0.3}"/>`;
+  if (!S.fail) {
+    g += `<path d="${path(rectW(S.pod))}" fill="var(--showroom)" stroke="var(--ink)" stroke-width="${fs * 0.06}" fill-opacity=".75"/>`;
+    const t1 = S.tiers[0];
+    g += `<path d="${path(rectW(t1))}" fill="var(--office)" stroke="var(--ink)" stroke-width="${fs * 0.09}"/>`;
+    // unit dividers on the first tier
+    const mw = S.p.moduleW, sd = S.sd, L = [];
+    const line = (a, b) => L.push(`M${T(W(a)).join(",")}L${T(W(b)).join(",")}`);
+    const along = (x0, len, fn) => { const n = Math.max(1, Math.floor(len / mw)); for (let k = 1; k < n; k++) fn(x0 + k * mw); };
+    if (sd.F) along(t1.x, t1.W, x => line([x, t1.y], [x, t1.y + t1.d]));
+    if (sd.B) along(t1.x, t1.W, x => line([x, t1.y + t1.D - t1.d], [x, t1.y + t1.D]));
+    const s0 = t1.y + t1.d * sd.F, sl = t1.D - t1.d * (sd.F + sd.B);
+    if (sd.L && sl > 0) { along(s0, sl, y => line([t1.x, y], [t1.x + t1.d, y])); line([t1.x, s0], [t1.x + t1.d, s0]); if (sd.B) line([t1.x, s0 + sl], [t1.x + t1.d, s0 + sl]); }
+    if (sd.R && sl > 0) { along(s0, sl, y => line([t1.x + t1.W - t1.d, y], [t1.x + t1.W, y])); line([t1.x + t1.W - t1.d, s0], [t1.x + t1.W, s0]); if (sd.B) line([t1.x + t1.W - t1.d, s0 + sl], [t1.x + t1.W, s0 + sl]); }
+    g += `<path d="${L.join("")}" stroke="var(--ink)" stroke-opacity=".45" stroke-width="${fs * 0.04}" fill="none"/>`;
+    g += `<path d="${path(rectW(S.inner))}" fill="var(--passage)" stroke="var(--ink)" stroke-width="${fs * 0.05}"/>`;
+    g += `<path d="${path(rectW(S.core))}" fill="var(--core)" stroke="var(--ink)" stroke-width="${fs * 0.08}"/>`;
+    const st = {x: S.core.x + S.core.W - STAIR_L, y: S.core.y, W: STAIR_L, D: Math.min(10.5, S.core.D)};
+    g += `<path d="${path(rectW(st))}" fill="none" stroke="var(--ink)" stroke-width="${fs * 0.05}"/>`;
+    const fo = {x: S.core.x, y: S.core.y + Math.max(0, (S.core.D - 3) / 2), W: S.core.W - STAIR_L, D: Math.min(3, S.core.D)};
+    g += `<path d="${path(rectW(fo))}" fill="var(--passage)" stroke="none"/>`;
+    S.tiers.slice(1).forEach(t => { g += `<path d="${path(rectW(t))}" fill="none" stroke="var(--accent)" stroke-width="${fs * 0.08}" stroke-dasharray="${fs * 0.35} ${fs * 0.2}"/>`; });
+    if (S.ramp) g += `<path d="${path(rectW(S.ramp))}" fill="var(--ramp)" stroke="var(--ink)" stroke-width="${fs * 0.05}"/>`;
+    // labels
+    const cc = W([S.core.x + S.core.W / 2, S.core.y + S.core.D / 2]);
+    g += `<text x="${T(cc)[0]}" y="${T(cc)[1]}" font-size="${fs * 0.8}" text-anchor="middle" dominant-baseline="middle" class="mono">CORE · ${S.nL} LIFTS</text>`;
+    const fc = W([t1.x + t1.W / 2, t1.y + t1.d / 2]);
+    if (sd.F) g += `<text x="${T(fc)[0]}" y="${T(fc)[1]}" font-size="${fs * 0.75}" text-anchor="middle" dominant-baseline="middle" class="mono">${fmt(t1.d, 2)} m units</text>`;
+    if (S.cop.length) { const c = S.cop.map(W).reduce((s, q) => [s[0] + q[0] / S.cop.length, s[1] + q[1] / S.cop.length], [0, 0]); g += `<text x="${T(c)[0]}" y="${T(c)[1]}" font-size="${fs * 0.8}" text-anchor="middle" class="mono">COP ${fmt(S.copA, 0)} m²</text>`; }
+    if (S.ramp) { const c = W([S.ramp.x + S.ramp.W / 2, S.ramp.y + S.ramp.D / 2]); g += `<text x="${T(c)[0]}" y="${T(c)[1]}" font-size="${fs * 0.7}" text-anchor="middle" dominant-baseline="middle" class="mono">RAMP 7.0 m</text>`; }
+    // entry & exit markers
+    const jn = junction(site);
+    if (jn) {
+      const mark = (pt, lbl) => { const s = T(pt); g += `<circle cx="${s[0]}" cy="${s[1]}" r="${fs * 0.55}" fill="var(--envelope)"/><text x="${s[0]}" y="${+s[1] - fs * 0.9}" font-size="${fs * 0.8}" text-anchor="middle" style="font-weight:600">${lbl}</text>`; };
+      if (jn.entry) mark(jn.entry, "ENTRY");
+      if (jn.exit) mark(jn.exit, "EXIT");
+    }
+  }
+  // road labels on the longest edge of each role
+  ["prime", "secondary"].forEach(role => {
+    let bi = -1, bl = 0;
+    pts.forEach((a, i) => { if (site.roles[i] === role) { const l = dist(a, pts[(i + 1) % pts.length]); if (l > bl) { bl = l; bi = i; } } });
+    if (bi < 0) return;
+    const a = pts[bi], b = pts[(bi + 1) % pts.length], n = edgeNormal(a, b), k = role === "prime" ? 5 : 3.5;
+    const m = [(a[0] + b[0]) / 2 - n[0] * k, (a[1] + b[1]) / 2 - n[1] * k], s = T(m);
+    let ang = -Math.atan2(b[1] - a[1], b[0] - a[0]) * 180 / Math.PI; if (ang > 90) ang -= 180; if (ang < -90) ang += 180;
+    const name = site.names?.[role] || (role === "prime" ? "Prime road" : "Secondary road");
+    g += `<text x="${s[0]}" y="${s[1]}" font-size="${fs * 0.85}" text-anchor="middle" dominant-baseline="middle" transform="rotate(${ang.toFixed(1)} ${s[0]} ${s[1]})" class="muted">${esc(name)}</text>`;
+  });
+  // clickable edges
+  pts.forEach((a, i) => { const b = pts[(i + 1) % pts.length]; g += `<path class="edge-hit" data-e="${i}" d="M${T(a).join(",")}L${T(b).join(",")}" stroke-width="${fs * 0.8}"><title>Edge ${i + 1} · ${site.roles[i]} · click to change</title></path>`; });
+  // scale bar
+  const sbx = 4, sby = h - 5;
+  g += `<g><rect x="${sbx}" y="${sby}" width="10" height="${fs * 0.35}" fill="var(--ink)"/><rect x="${sbx + 10}" y="${sby}" width="10" height="${fs * 0.35}" fill="none" stroke="var(--ink)" stroke-width="${fs * 0.05}"/><text x="${sbx}" y="${sby - fs * 0.4}" font-size="${fs * 0.7}" class="mono">0</text><text x="${sbx + 10}" y="${sby - fs * 0.4}" font-size="${fs * 0.7}" class="mono" text-anchor="middle">10</text><text x="${sbx + 20}" y="${sby - fs * 0.4}" font-size="${fs * 0.7}" class="mono" text-anchor="middle">20 m</text></g>`;
+  $("#plan").innerHTML = `<svg viewBox="0 0 ${w.toFixed(1)} ${h.toFixed(1)}" role="img" aria-label="Generated site plan">${g}</svg>`;
+  document.querySelectorAll("#plan .edge-hit").forEach(el => el.addEventListener("click", () => { const i = +el.dataset.e; setRole(i, ROLE_NEXT[state.site.roles[i]]); }));
+  const sw = (v, l, dash) => `<span><i class="swatch" style="background:var(${v});${dash ? "border:1px dashed var(--envelope);background:none" : ""}"></i>${l}</span>`;
+  $("#planLegend").innerHTML = [sw("--showroom", "Podium, showrooms"), sw("--office", "Tier 1 office plate"), sw("--passage", "Passage & foyer"), sw("--core", "Core, stairs, shafts"), sw("--ramp", "Ramp"), sw("--cop", "Common plot"), sw("--envelope", "Buildable envelope", 1), `<span><i class="swatch" style="border:1px dashed var(--accent)"></i>Upper tiers</span>`, `<span><i class="swatch" style="border:1px dotted var(--bsmt)"></i>Basement</span>`].join("");
+}
+function junction(site) {
+  const pts = site.pts, n = pts.length, pi = site.roles.indexOf("prime");
+  if (pi < 0) return null;
+  const pa = pts[pi], pb = pts[(pi + 1) % n];
+  const secPts = []; site.roles.forEach((r, i) => { if (r === "secondary") secPts.push(pts[i], pts[(i + 1) % n]); });
+  const S = state.S, m = S.p.mSec;
+  if (!secPts.length) return {entry: null, exit: null};
+  const jp = [pa, pb].reduce((best, q) => { const d = Math.min(...secPts.map(s => dist(s, q))); return d < best.d ? {q, d} : best; }, {q: pa, d: Infinity}).q;
+  const far = secPts.reduce((b, q) => dist(q, jp) > dist(b, jp) ? q : b, secPts[0]);
+  const pull = (q, k) => { const d = dist(q, jp) || 1; return [q[0] + (jp[0] - q[0]) * k / d, q[1] + (jp[1] - q[1]) * k / d]; };
+  const pfar = dist(pa, jp) > dist(pb, jp) ? pa : pb;
+  return {entry: pull(far, m * 0.6), exit: pull(pfar, S.p.mPrime * 0.6)};
+}
+
+// ---------------------------------------------------------------- rendering: section & schedule
+function renderSection() {
+  const S = state.S;
+  if (S.fail) { $("#section").innerHTML = ""; $("#schedule").innerHTML = ""; return; }
+  const ysL = S.L.map(q => q[1]), depth = Math.max(...ysL), P = S.park;
+  const top = S.H + 6, bot = P.bDepth + 4, left = 14, right = 26;
+  const w = depth + left + right, h = top + bot, fs = Math.max(w, h) / 55;
+  const X = y => (y + left).toFixed(2), Y = z => (top - z).toFixed(2);
+  let g = "";
+  const envY = S.env.map(q => q[1]), eMin = Math.min(...envY), eMax = Math.max(...envY);
+  g += `<rect x="${X(eMin)}" y="0" width="${(eMax - eMin).toFixed(2)}" height="${top}" fill="var(--envelope)" fill-opacity=".05"/>`;
+  [eMin, eMax].forEach(y => { g += `<line x1="${X(y)}" x2="${X(y)}" y1="0" y2="${top}" stroke="var(--envelope)" stroke-width="${fs * 0.06}" stroke-dasharray="${fs * 0.4} ${fs * 0.25}"/>`; });
+  // basements
+  const bY = S.bs.map(q => q[1]); let zb = 0;
+  P.bHeights.forEach((hb, i) => { g += `<rect x="${X(Math.min(...bY))}" y="${Y(-zb)}" width="${(Math.max(...bY) - Math.min(...bY)).toFixed(2)}" height="${hb}" fill="var(--faint)" stroke="var(--bsmt)" stroke-width="${fs * 0.05}"/><text x="${X(Math.min(...bY)) - -1}" y="${(+Y(-zb) + hb / 2).toFixed(2)}" font-size="${fs * 0.7}" dominant-baseline="middle" class="mono muted"> B${i + 1} · ${fmt(hb, 2)}</text>`; zb += hb; });
+  // floors
+  S.rows.forEach((r, i) => {
+    const f = S.fl[i], T = f.kind === "tower" ? S.tiers[f.tier] : S.pod;
+    const isRef = r.refuge > 0, fill = f.kind === "tower" ? (isRef ? "var(--refuge)" : "var(--office)") : "var(--showroom)";
+    g += `<rect x="${X(T.y)}" y="${Y(f.z + f.ftf)}" width="${T.D.toFixed(2)}" height="${f.ftf.toFixed(2)}" fill="${fill}" stroke="var(--ink)" stroke-width="${fs * 0.03}"/>`;
+    const tierStart = f.kind === "tower" && (i === 0 || S.fl[i - 1].kind !== "tower" || S.fl[i - 1].tier !== f.tier);
+    if (isRef || tierStart || i === 0 || i === S.rows.length - 1) g += `<text x="${X(eMin) - fs * 0.5}" y="${(+Y(f.z) - f.ftf / 2).toFixed(2)}" font-size="${fs * 0.65}" text-anchor="end" dominant-baseline="middle" class="mono">${r.label}${isRef ? " R" : ""}</text>`;
+  });
+  if (S.skipZ !== null) { const T = S.tiers[S.fl.find(f => f.z >= S.skipZ)?.tier ?? 0]; g += `<rect x="${X(T.y)}" y="${Y(S.skipZ + 2.1)}" width="${T.D.toFixed(2)}" height="2.1" fill="var(--faint)" stroke="var(--ink)" stroke-width="${fs * 0.03}"/>`; }
+  // core
+  g += `<rect x="${X(S.core.y)}" y="${Y(S.fl[S.fl.length - 1].z + S.p.ftfO)}" width="${S.core.D.toFixed(2)}" height="${(S.fl[S.fl.length - 1].z + S.p.ftfO + P.bDepth).toFixed(2)}" fill="var(--core)" fill-opacity=".45" stroke="none"/>`;
+  g += `<line x1="0" x2="${w}" y1="${Y(0)}" y2="${Y(0)}" stroke="var(--ink)" stroke-width="${fs * 0.1}"/>`;
+  // height dim
+  const dx = +X(depth) + 6;
+  g += `<line x1="${dx}" x2="${dx}" y1="${Y(0)}" y2="${Y(S.H)}" stroke="var(--ink)" stroke-width="${fs * 0.06}"/><line x1="${dx - 1.2}" x2="${dx + 1.2}" y1="${Y(S.H)}" y2="${Y(S.H)}" stroke="var(--ink)" stroke-width="${fs * 0.06}"/><text x="${dx + 1.5}" y="${Y(S.H / 2)}" font-size="${fs * 0.85}" dominant-baseline="middle" class="mono">${fmt(S.H, 2)} m</text>`;
+  if (P.bDepth) g += `<line x1="${dx}" x2="${dx}" y1="${Y(0)}" y2="${Y(-P.bDepth)}" stroke="var(--bsmt)" stroke-width="${fs * 0.06}"/><text x="${dx + 1.5}" y="${Y(-P.bDepth / 2)}" font-size="${fs * 0.75}" dominant-baseline="middle" class="mono muted">${fmt(P.bDepth, 2)} m</text>`;
+  g += `<text x="${X(0)}" y="${(fs * 1.2).toFixed(2)}" font-size="${fs * 0.7}" class="muted">← Prime road side</text>`;
+  $("#section").innerHTML = `<svg viewBox="0 0 ${w.toFixed(1)} ${h.toFixed(1)}" role="img" aria-label="Section through the generated scheme, perpendicular to the prime road">${g}</svg>`;
+
+  const rows = [...S.rows].reverse();
+  const tot = k => S.rows.reduce((a, r) => a + r[k], 0);
+  $("#schedule").innerHTML = `<table><thead><tr><th>Floor</th><th>Floorplate</th><th>FSI area</th><th>Carpet</th><th>Lobby</th><th>Walls</th><th>Shafts &amp; ducts</th><th>Terrace</th><th>Refuge</th><th>Units</th><th>Ht (m)</th></tr></thead><tbody>${rows.map(r => `<tr><td class="mono">${r.label}</td><td>${fmt(r.plate, 2)}</td><td>${fmt(r.fsi, 2)}</td><td>${fmt(r.carpet, 2)}</td><td>${fmt(r.lobby, 2)}</td><td>${fmt(r.walls, 2)}</td><td>${fmt(r.ducts, 2)}</td><td>${r.terrace ? fmt(r.terrace, 2) : "–"}</td><td>${r.refuge ? fmt(r.refuge, 2) : "–"}</td><td>${r.units || "–"}</td><td>${fmt(r.ftf, 2)}</td></tr>`).join("")}<tr style="font-weight:600"><td>Total</td><td>${fmt(tot("plate"), 2)}</td><td>${fmt(S.FSI, 2)}</td><td>${fmt(tot("carpet"), 2)}</td><td>${fmt(tot("lobby"), 2)}</td><td>${fmt(tot("walls"), 2)}</td><td>${fmt(tot("ducts"), 2)}</td><td>${fmt(tot("terrace"), 2)}</td><td>${fmt(tot("refuge"), 2)}</td><td>${fmt(S.units)}</td><td>${fmt(S.H, 2)}</td></tr></tbody></table><p class="small">Walls are taken as 4.2% of FSI area and podium shafts as 50–67% of the tower figure, both calibrated from the reference statement.</p>`;
+}
+
+// ---------------------------------------------------------------- rendering: results
+function renderResults() {
+  const S = state.S, ref = state.site.ref;
+  if (S.fail) {
+    $("#banner").innerHTML = `<div class="banner bad">${esc(S.fail)}</div>`;
+    ["#kpis", "#tiers", "#parking", "#checks"].forEach(s => $(s).innerHTML = "");
+    return;
+  }
+  const hardFails = S.checks.filter(c => c.hard && c.status === "fail").length;
+  $("#banner").innerHTML = hardFails ? `<div class="banner bad">${hardFails} hard constraint${hardFails > 1 ? "s" : ""} failing</div>` : `<div class="banner ok">Scheme meets every hard constraint</div>`;
+  const k = (v, l, r) => `<div class="kpi"><div class="v">${v}</div><div class="l">${l}</div>${ref && r ? `<div class="r">Ref ${r}</div>` : ""}</div>`;
+  $("#kpis").innerHTML = [
+    k(fmt(S.FSI / S.A, 3), `FSI · ${fmt(S.FSI, 0)} m²`, `5.406 · ${fmt(REF.fsi, 0)}`),
+    k(`G+${S.fl.length - 1}`, `${fmt(S.H, 2)} m high`, `${REF.floors} · ${REF.H}`),
+    k(fmt(S.carpet, 0), "Carpet m²", fmt(REF.carpet, 0)),
+    k(pct(S.carpet / S.FSI), "Carpet / FSI", pct(REF.eff)),
+    k(fmt(S.cons, 0), "Construction m²", fmt(REF.cons, 0)),
+    k(pct(S.pod.W * S.pod.D / S.A), "Ground coverage", pct(REF.cov)),
+    k(fmt(S.refuge, 0), `Refuge m² · ${pct(S.refuge / S.FSI, 2)}`, `${fmt(REF.refuge, 0)} · 4.15%`),
+    k(fmt(S.units), `Office units · ${S.nL} lifts`, null),
+  ].join("");
+  const tierRows = S.tiers.map((t, i) => {
+    const fls = S.rows.filter(r => r.kind === "tower" && r.tier === i);
+    return `<tr><td>${String.fromCharCode(65 + i)}</td><td class="mono">${fls[0]?.label}–${fls[fls.length - 1]?.label}</td><td>${fmt(t.d, 2)}</td><td>${fmt(t.W, 1)} × ${fmt(t.D, 1)}</td><td>${fmt(t.W * t.D, 0)}</td><td>${fmt(t.W * t.D - S.ex, 0)}</td></tr>`;
+  }).join("");
+  $("#tiers").innerHTML = `<table><thead><tr><th>Tier</th><th>Floors</th><th>Depth m</th><th>Plate m</th><th>Gross</th><th>FSI/fl</th></tr></thead><tbody>${tierRows}</tbody></table>${ref ? `<p class="small">Reference tiers: depth 14.0 / 11.9 / 9.45 m, FSI per floor 1,437 / 1,213 / 992 m².</p>` : ""}`;
+  const P = S.park;
+  $("#parking").innerHTML = `<table><tbody>
+    <tr><td>Required car parks</td><td>${fmt(P.req)}</td></tr>
+    <tr><td>Minimum real cars</td><td>${fmt(P.minCars)}</td></tr>
+    <tr><td>At grade: bays + two-wheeler credit</td><td>${fmt(P.gCars)} + ${fmt(P.gTwCredit, 1)}</td></tr>
+    <tr><td>Basement cars / two-wheelers</td><td>${fmt(P.carsB)} / ${fmt(P.twB)}</td></tr>
+    <tr><td>Basement levels · depth</td><td>${P.nB} · ${fmt(P.bDepth, 2)} m</td></tr>
+    <tr><td>Basement slab per level</td><td>${fmt(P.Ab, 0)} m²</td></tr>
+  </tbody></table>${ref ? `<p class="small">The reference study provides 721 cars and 1,338 two-wheelers over four basements, well above the 628 required. The generator provides the minimum.</p>` : ""}`;
+  $("#checks").innerHTML = S.checks.map(c => `<div class="check"><span class="pill ${c.status}">${c.status}</span><span>${esc(c.label)}${c.hard ? "" : ` <span class="small">(soft)</span>`}</span><span class="d">${esc(c.d)}</span></div>`).join("");
+}
+function renderAll() { renderEdges(); renderPlan(); renderSection(); renderResults(); if (state.explore) renderScatter(); }
+
+// ---------------------------------------------------------------- explore
+const EX_VARS = [
+  {k: "floors", l: "Office floors", lo: 12, hi: 45, int: 1},
+  {k: "tiers", l: "Tiers", lo: 1, hi: 4, int: 1},
+  {k: "sigma", l: "Depth step", lo: 0, hi: 0.25},
+  {k: "podN", l: "Podium floors", lo: 1, hi: 4, int: 1},
+  {k: "moduleW", l: "Unit width", lo: 4, hi: 7.5},
+  {k: "sides", l: "Leasable faces", ch: [2, 3, 4]},
+  {k: "twShare", l: "Two-wheeler share", lo: 0, hi: 0.4},
+  {k: "bias", l: "Frontage position", lo: 0, hi: 1},
+];
+const EX_METRICS = [
+  {k: "carpet", l: "Carpet area (m²)", d: 0},
+  {k: "eff", l: "Carpet / FSI", pct: 1},
+  {k: "H", l: "Height (m)", d: 1},
+  {k: "facadeRatio", l: "Façade / carpet", d: 3},
+  {k: "cons", l: "Construction area (m²)", d: 0},
+  {k: "units", l: "Office units", d: 0},
+  {k: "d1", l: "First-tier unit depth (m)", d: 2},
+  {k: "nB", l: "Basement levels", d: 0},
+  {k: "cov", l: "Ground coverage", pct: 1},
+];
+function metricsOf(S) {
+  return {carpet: S.carpet, eff: S.carpet / S.FSI, H: S.H, facadeRatio: S.facade / S.carpet, cons: S.cons, units: S.units, d1: S.d1, nB: S.park.nB, cov: S.pod.W * S.pod.D / S.A};
+}
+function initExplore() {
+  const opts = EX_METRICS.map(m => `<option value="${m.k}">${m.l}</option>`).join("");
+  $("#exX").innerHTML = opts; $("#exY").innerHTML = opts;
+  $("#exX").value = "H"; $("#exXd").value = "min"; $("#exY").value = "eff"; $("#exYd").value = "max";
+  ["#exX", "#exY", "#exXd", "#exYd", "#exFit"].forEach(s => $(s).addEventListener("change", () => state.explore && renderScatter()));
+  $("#runExplore").addEventListener("click", runExplore);
+}
+function runExplore() {
+  const n = Math.max(50, Math.min(1500, +$("#exN").value || 400)), rnd = mulberry32(+$("#exSeed").value || 1);
+  const cols = EX_VARS.map(() => { const perm = [...Array(n).keys()]; for (let i = n - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [perm[i], perm[j]] = [perm[j], perm[i]]; } return perm.map(q => (q + rnd()) / n); });
+  const out = []; let i = 0;
+  const btn = $("#runExplore"); btn.disabled = true;
+  const step = () => {
+    const end = Math.min(n, i + 20);
+    for (; i < end; i++) {
+      const q = {...state.p, auto: false};
+      EX_VARS.forEach((v, j) => { const u = cols[j][i]; q[v.k] = v.ch ? v.ch[Math.min(v.ch.length - 1, Math.floor(u * v.ch.length))] : v.int ? v.lo + Math.min(v.hi - v.lo, Math.floor(u * (v.hi - v.lo + 1))) : v.lo + u * (v.hi - v.lo); });
+      const S = build(state.site, q);
+      if (S.fail) continue;
+      const hard = S.checks.filter(c => c.hard && c.status === "fail").length;
+      out.push({p: q, m: metricsOf(S), ok: hard === 0, fails: hard});
+    }
+    $("#exStatus").textContent = `Evaluated ${i} of ${n}…`;
+    if (i < n) setTimeout(step, 0);
+    else { btn.disabled = false; state.explore = out; state.sel = -1; renderScatter(); }
+  };
+  step();
+}
+function niceTicks(a, b, n = 5) {
+  const span = b - a || 1; let st = Math.pow(10, Math.floor(Math.log10(span / n))); const err = span / n / st;
+  if (err >= 7.5) st *= 10; else if (err >= 3.5) st *= 5; else if (err >= 1.5) st *= 2;
+  const t = []; for (let v = Math.ceil(a / st) * st; v <= b + 1e-9; v += st) t.push(+v.toFixed(10));
+  return t;
+}
+function renderScatter() {
+  const data = state.explore, xk = $("#exX").value, yk = $("#exY").value, xd = $("#exXd").value, yd = $("#exYd").value;
+  const mx = EX_METRICS.find(m => m.k === xk), my = EX_METRICS.find(m => m.k === yk);
+  const vf = (m, v) => m.pct ? (v * 100).toFixed(0) + "%" : fmt(v, m.d > 1 ? 1 : m.d);
+  const ok = data.filter(d => d.ok);
+  const sx = xd === "max" ? 1 : -1, sy = yd === "max" ? 1 : -1;
+  const pareto = ok.filter(a => !ok.some(b => b !== a && sx * b.m[xk] >= sx * a.m[xk] && sy * b.m[yk] >= sy * a.m[yk] && (sx * b.m[xk] > sx * a.m[xk] || sy * b.m[yk] > sy * a.m[yk])));
+  const all = data.length ? data : [];
+  const xs = all.map(d => d.m[xk]), ys = all.map(d => d.m[yk]);
+  let x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+  const px = (x1 - x0) * 0.05 || 1, py = (y1 - y0) * 0.05 || 0.01; x0 -= px; x1 += px; y0 -= py; y1 += py;
+  const W = 720, H = 420, L = 64, R = 18, T = 16, B = 46;
+  const X = v => L + (v - x0) / (x1 - x0) * (W - L - R), Y = v => H - B - (v - y0) / (y1 - y0) * (H - T - B);
+  let g = "";
+  niceTicks(x0, x1).forEach(t => { g += `<line x1="${X(t)}" x2="${X(t)}" y1="${T}" y2="${H - B}" stroke="var(--faint)"/><text x="${X(t)}" y="${H - B + 16}" font-size="11" text-anchor="middle" class="mono muted">${vf(mx, t)}</text>`; });
+  niceTicks(y0, y1).forEach(t => { g += `<line x1="${L}" x2="${W - R}" y1="${Y(t)}" y2="${Y(t)}" stroke="var(--faint)"/><text x="${L - 6}" y="${Y(t)}" font-size="11" text-anchor="end" dominant-baseline="middle" class="mono muted">${vf(my, t)}</text>`; });
+  g += `<text x="${(L + W - R) / 2}" y="${H - 8}" font-size="12" text-anchor="middle">${esc(mx.l)} · ${xd === "max" ? "higher is better" : "lower is better"}</text>`;
+  g += `<text x="14" y="${(T + H - B) / 2}" font-size="12" text-anchor="middle" transform="rotate(-90 14 ${(T + H - B) / 2})">${esc(my.l)} · ${yd === "max" ? "higher is better" : "lower is better"}</text>`;
+  if ($("#exFit").checked && ok.length > 3) {
+    const n = ok.length, mX = ok.reduce((s, d) => s + d.m[xk], 0) / n, mY = ok.reduce((s, d) => s + d.m[yk], 0) / n;
+    let sxy = 0, sxx = 0, syy = 0; ok.forEach(d => { const a = d.m[xk] - mX, b = d.m[yk] - mY; sxy += a * b; sxx += a * a; syy += b * b; });
+    if (sxx > 0 && syy > 0) {
+      const b = sxy / sxx, a = mY - b * mX, r2 = sxy * sxy / (sxx * syy);
+      const xa = Math.min(...ok.map(d => d.m[xk])), xb = Math.max(...ok.map(d => d.m[xk]));
+      g += `<line x1="${X(xa)}" y1="${Y(a + b * xa)}" x2="${X(xb)}" y2="${Y(a + b * xb)}" stroke="var(--muted)" stroke-width="1.5" stroke-dasharray="6 4"/><text x="${W - R - 4}" y="${T + 12}" font-size="11" text-anchor="end" class="mono muted">linear fit · R² ${r2.toFixed(2)}</text>`;
+    }
+  }
+  const pf = [...pareto].sort((a, b) => a.m[xk] - b.m[xk]);
+  if (pf.length > 1) g += `<polyline points="${pf.map(d => `${X(d.m[xk]).toFixed(1)},${Y(d.m[yk]).toFixed(1)}`).join(" ")}" fill="none" stroke="var(--ink)" stroke-width="1.5"/>`;
+  const col = d => `var(--t${d.p.tiers})`;
+  data.forEach((d, i) => {
+    const isP = pareto.includes(d), sel = i === state.sel;
+    g += d.ok
+      ? `<circle class="pt" data-i="${i}" cx="${X(d.m[xk]).toFixed(1)}" cy="${Y(d.m[yk]).toFixed(1)}" r="${isP ? 5.5 : 4}" fill="${col(d)}" fill-opacity="${isP ? 1 : .55}" stroke="${isP ? "var(--ink)" : "none"}" stroke-width="1.2"><title>${esc(mx.l)}: ${vf(mx, d.m[xk])} · ${esc(my.l)}: ${vf(my, d.m[yk])}</title></circle>`
+      : `<circle class="pt" data-i="${i}" cx="${X(d.m[xk]).toFixed(1)}" cy="${Y(d.m[yk]).toFixed(1)}" r="3.2" fill="none" stroke="var(--muted)" stroke-opacity=".6"><title>Fails ${d.fails} hard constraint${d.fails > 1 ? "s" : ""}</title></circle>`;
+    if (sel) g += `<circle cx="${X(d.m[xk]).toFixed(1)}" cy="${Y(d.m[yk]).toFixed(1)}" r="10" fill="none" stroke="var(--accent)" stroke-width="2"/>`;
+  });
+  $("#scatter").innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Scatter plot of generated variants">${g}</svg>`;
+  document.querySelectorAll("#scatter .pt").forEach(el => el.addEventListener("click", () => selectVariant(+el.dataset.i)));
+  $("#scLegend").innerHTML = [1, 2, 3, 4].map(t => `<span><i class="swatch" style="background:var(--t${t});border-radius:50%"></i>${t} tier${t > 1 ? "s" : ""}</span>`).join("") + `<span><i class="swatch" style="border:1px solid var(--muted);border-radius:50%"></i>Fails a hard constraint</span><span><i class="swatch" style="border:1.5px solid var(--ink);border-radius:50%"></i>Pareto front</span>`;
+  const coupled = [xk, yk].includes("carpet") && [xk, yk].some(k => k === "eff" || k === "cons");
+  $("#exStatus").textContent = `${data.length} variants · ${ok.length} valid · ${pareto.length} on the Pareto front for these two axes${coupled ? " · Calibration holds FSI at the cap, so these two metrics move together by construction, not because one causes the other." : ""}`;
+  if (!pareto.length) { $("#paretoTbl").innerHTML = `<p class="small">No valid variants. Relax a rule or widen the ranges.</p>`; return; }
+  const rng = (set, v) => { const vals = set.map(d => d.p[v.k]); const a = Math.min(...vals), b = Math.max(...vals); const f = x => v.int || v.ch ? fmt(x) : v.k === "sigma" || v.k === "twShare" || v.k === "bias" ? pct(x, 0) : fmt(x, 2); return a === b ? f(a) : `${f(a)} – ${f(b)}`; };
+  $("#paretoTbl").innerHTML = `<table><thead><tr><th>Parameter</th><th>Pareto set</th><th>All valid</th></tr></thead><tbody>${EX_VARS.map(v => `<tr><td>${v.l}</td><td>${rng(pareto, v)}</td><td>${rng(ok, v)}</td></tr>`).join("")}</tbody></table><p class="small">These are ranges that perform well on the two axes shown, not a single optimum. Change the axes to see a different trade-off.</p>`;
+}
+function selectVariant(i) {
+  const d = state.explore[i]; state.sel = i;
+  EX_VARS.forEach(v => { state.p[v.k] = d.p[v.k]; });
+  state.p.auto = false;
+  syncControls(); regenerate();
+  $("#selInfo").innerHTML = `<table><tbody>${EX_VARS.map(v => `<tr><td>${v.l}</td><td>${v.k === "sigma" || v.k === "twShare" || v.k === "bias" ? pct(d.p[v.k], 0) : fmt(d.p[v.k], v.int || v.ch ? 0 : 2)}</td></tr>`).join("")}${EX_METRICS.map(m => `<tr><td>${m.l}</td><td>${m.pct ? pct(d.m[m.k]) : fmt(d.m[m.k], m.d)}</td></tr>`).join("")}</tbody></table><p class="small">Loaded into the sliders. The Site plan and Section tabs now show this variant.</p>`;
+}
+
+// ---------------------------------------------------------------- DXF import
+function parseDXF(text) {
+  const lines = text.split(/\r?\n/), pairs = [];
+  for (let i = 0; i + 1 < lines.length; i += 2) pairs.push([parseInt(lines[i].trim(), 10), lines[i + 1].trim()]);
+  let units = 0; const polys = [];
+  for (let i = 0; i < pairs.length; i++) if (pairs[i][0] === 9 && pairs[i][1] === "$INSUNITS" && pairs[i + 1]) units = parseInt(pairs[i + 1][1], 10);
+  let cur = null, curType = null;
+  const flush = () => { if (cur && cur.pts.length >= 3) { const a = cur.pts[0], b = cur.pts[cur.pts.length - 1]; if (cur.closed || dist(a, b) < 1e-6) { if (dist(a, b) < 1e-6) cur.pts.pop(); polys.push(cur); } } cur = null; };
+  for (let i = 0; i < pairs.length; i++) {
+    const [c, v] = pairs[i];
+    if (c === 0) {
+      if (v === "LWPOLYLINE") { flush(); cur = {pts: [], closed: false, layer: ""}; curType = "LW"; continue; }
+      if (v === "POLYLINE") { flush(); cur = {pts: [], closed: false, layer: ""}; curType = "PL"; continue; }
+      if (v === "VERTEX" && curType === "PL") { curType = "PLV"; continue; }
+      if (v === "SEQEND") { curType = null; flush(); continue; }
+      if (curType === "LW") { flush(); curType = null; }
+      else if (curType === "PLV") curType = "PL";
+      continue;
+    }
+    if (!cur) continue;
+    if (c === 8) cur.layer = v;
+    if (c === 70 && (curType === "LW" || curType === "PL")) cur.closed = (parseInt(v, 10) & 1) === 1;
+    if (c === 10 && (curType === "LW" || curType === "PLV")) { const x = parseFloat(v), yp = pairs[i + 1]; if (yp && yp[0] === 20) cur.pts.push([x, parseFloat(yp[1])]); }
+  }
+  flush();
+  if (!polys.length) throw new Error("No closed polyline found. Draw the plot boundary as a closed LWPOLYLINE and try again.");
+  const scoreLayer = l => /site|plot|boundary|fp|tp|parcel/i.test(l) ? 1 : 0;
+  polys.sort((a, b) => scoreLayer(b.layer) - scoreLayer(a.layer) || Math.abs(polyArea(b.pts)) - Math.abs(polyArea(a.pts)));
+  let pts = polys[0].pts;
+  let k = units === 4 ? 0.001 : units === 5 ? 0.01 : units === 1 ? 0.0254 : units === 2 ? 0.3048 : 1;
+  if (!units && Math.abs(polyArea(pts)) > 1e7) k = 0.001;
+  pts = pts.map(q => [q[0] * k, q[1] * k]);
+  if (polyArea(pts) < 0) pts.reverse();
+  // merge near-collinear vertices (flattened arcs stay as short edges)
+  pts = pts.filter((q, i) => { const a = pts[(i - 1 + pts.length) % pts.length], b = pts[(i + 1) % pts.length]; const cr = Math.abs((q[0] - a[0]) * (b[1] - q[1]) - (q[1] - a[1]) * (b[0] - q[0])); return cr > 1e-3 * dist(a, q) * dist(q, b) || pts.length <= 3; });
+  const mnx = Math.min(...pts.map(q => q[0])), mny = Math.min(...pts.map(q => q[1]));
+  pts = pts.map(q => [q[0] - mnx, q[1] - mny]);
+  const lens = pts.map((a, i) => dist(a, pts[(i + 1) % pts.length]));
+  const roles = pts.map(() => "neighbour"), pi = lens.indexOf(Math.max(...lens));
+  roles[pi] = "prime";
+  const prev = (pi - 1 + pts.length) % pts.length, next = (pi + 1) % pts.length;
+  roles[lens[prev] >= lens[next] ? prev : next] = "secondary";
+  return {pts, roles, ref: false, names: {}, layer: polys[0].layer, candidates: polys.length};
+}
+$("#dxf").addEventListener("change", async ev => {
+  const f = ev.target.files[0]; if (!f) return;
+  try {
+    const site = parseDXF(await f.text());
+    state.site = site; state.explore = null; $("#scatter").innerHTML = ""; $("#scLegend").innerHTML = "";
+    regenerate();
+    $("#status").textContent = `Loaded ${f.name}: ${fmt(Math.abs(polyArea(site.pts)), 1)} m² from layer "${site.layer || "0"}" (${site.candidates} closed outline${site.candidates > 1 ? "s" : ""}). Check the edge roles.`;
+  } catch (e) { $("#status").textContent = e.message; }
+  ev.target.value = "";
+});
+$("#resetRef").addEventListener("click", () => { state.site = referenceSite(); state.p = {...DEFAULTS}; state.explore = null; $("#scatter").innerHTML = ""; $("#scLegend").innerHTML = ""; syncControls(); regenerate(); });
+$("#copyJson").addEventListener("click", async () => {
+  const S = state.S;
+  const out = JSON.stringify({site: state.site, params: state.p, result: S.fail ? {fail: S.fail} : {fsi: S.FSI, height: S.H, carpet: S.carpet, construction: S.cons, tiers: S.tiers, refugeFloors: S.ref.map(i => S.rows[i].label), parking: S.park, schedule: S.rows, checks: S.checks}}, null, 2);
+  try { await navigator.clipboard.writeText(out); $("#status").textContent = "Scheme JSON copied"; }
+  catch { $("#status").textContent = "Copy was blocked by the browser"; }
+});
+document.querySelectorAll(".tabs button").forEach(b => b.addEventListener("click", () => {
+  document.querySelectorAll(".tabs button").forEach(x => x.setAttribute("aria-selected", x === b ? "true" : "false"));
+  ["plan", "3d", "section", "explore"].forEach(v => $("#v-" + v).hidden = v !== b.dataset.v);
+  if (b.dataset.v === "3d") { if (V3.dirty) build3D(); else { resize3D(); render3D(); } }
+}));
+
+// ---------------------------------------------------------------- 3D model, cuts and IFC export
+const LAYERS = [["structure", "Structure"], ["core", "Core & stairs"], ["vertical", "Ramps"], ["facade", "Façade"], ["interior", "Partitions & doors"], ["spaces", "Spaces"], ["parking", "Parking bays"], ["site", "Site"]];
+const V3 = {ready: false, dirty: true, mode: "3d", model: null, vis: {structure: true, core: true, vertical: true, facade: true, interior: true, spaces: false, parking: true, site: true}, framed: false};
+
+function init3D() {
+  if (V3.ready) return true;
+  if (!window.THREE || !THREE.OrbitControls) { $("#v3status").textContent = "The 3D library did not load. Check the connection and reload the page."; return false; }
+  const host = $("#viewer");
+  let renderer;
+  try { renderer = new THREE.WebGLRenderer({antialias: true}); } catch (e) { $("#v3status").textContent = "This browser could not start WebGL, so the 3D view is unavailable. IFC export still works."; return false; }
+  renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+  renderer.localClippingEnabled = true;
+  host.prepend(renderer.domElement);
+  const scene = new THREE.Scene();
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x8a8f94, 0.8));
+  const sun = new THREE.DirectionalLight(0xffffff, 0.6); sun.position.set(140, 260, 90); scene.add(sun);
+  const persp = new THREE.PerspectiveCamera(35, 1, 0.5, 8000);
+  const ortho = new THREE.OrthographicCamera(-60, 60, 60, -60, -4000, 4000);
+  const root = new THREE.Group(); scene.add(root);
+  const planes = {plan: new THREE.Plane(new THREE.Vector3(0, -1, 0), 1e6), sec: new THREE.Plane(new THREE.Vector3(1, 0, 0), 1e6)};
+  Object.assign(V3, {renderer, scene, persp, ortho, root, planes, cam: persp, ready: true, layers: {}});
+  setControls(persp, true);
+  new ResizeObserver(() => { resize3D(); render3D(); }).observe(host);
+  $("#layerBar").innerHTML = LAYERS.map(([k, l]) => `<button data-l="${k}" aria-pressed="${V3.vis[k]}">${l}</button>`).join("");
+  document.querySelectorAll("#layerBar button").forEach(b => b.addEventListener("click", () => {
+    const k = b.dataset.l; V3.vis[k] = !V3.vis[k]; b.setAttribute("aria-pressed", V3.vis[k]);
+    if (V3.layers[k]) V3.layers[k].visible = V3.vis[k]; render3D();
+  }));
+  ["m-3d", "m-plan", "m-section"].forEach(id => $("#" + id).addEventListener("click", () => setMode(id.slice(2))));
+  ["cutStorey", "cutPlanOn", "secAxis", "secPos", "secFlip", "cutSecOn"].forEach(id => $("#" + id).addEventListener("input", () => { applyCuts(); if (V3.mode !== "3d") setMode(V3.mode, true); else render3D(); }));
+  $("#exportIfc").addEventListener("click", exportIFC);
+  return true;
+}
+function setControls(cam, rotate) {
+  if (V3.controls) V3.controls.dispose();
+  V3.controls = new THREE.OrbitControls(cam, V3.renderer.domElement);
+  V3.controls.enableRotate = rotate;
+  V3.controls.screenSpacePanning = true;
+  V3.controls.addEventListener("change", render3D);
+}
+function resize3D() {
+  if (!V3.ready) return;
+  const host = $("#viewer"), w = host.clientWidth, h = host.clientHeight;
+  if (!w || !h) return;
+  V3.renderer.setSize(w, h);
+  V3.persp.aspect = w / h; V3.persp.updateProjectionMatrix();
+  const s = V3.orthoSize || 60, a = w / h;
+  Object.assign(V3.ortho, {left: -s * a, right: s * a, top: s, bottom: -s}); V3.ortho.updateProjectionMatrix();
+}
+function render3D() { if (V3.ready) V3.renderer.render(V3.scene, V3.cam); }
+
+// One extruded solid → triangles in three.js space (IFC Z-up → three Y-up, centred on the plot).
+function pushSolid(sol, out, cx, cy) {
+  const {prof, holes, o, ax, rx, h} = sol;
+  const yv = [ax[1] * rx[2] - ax[2] * rx[1], ax[2] * rx[0] - ax[0] * rx[2], ax[0] * rx[1] - ax[1] * rx[0]];
+  const P = (x, y, t) => out.push(o[0] + x * rx[0] + y * yv[0] + t * ax[0] - cx, o[2] + x * rx[2] + y * yv[2] + t * ax[2], -(o[1] + x * rx[1] + y * yv[1] + t * ax[1] - cy));
+  const hl = holes || [], all = prof.concat(...hl);
+  const faces = prof.length === 4 && !hl.length ? [[0, 1, 2], [0, 2, 3]] : THREE.ShapeUtils.triangulateShape(prof.map(q => new THREE.Vector2(q[0], q[1])), hl.map(r => r.map(q => new THREE.Vector2(q[0], q[1]))));
+  faces.forEach(f => {
+    let A = all[f[0]], B = all[f[1]], C = all[f[2]];
+    if ((B[0] - A[0]) * (C[1] - A[1]) - (B[1] - A[1]) * (C[0] - A[0]) < 0) [B, C] = [C, B];
+    P(A[0], A[1], h); P(B[0], B[1], h); P(C[0], C[1], h);
+    P(A[0], A[1], 0); P(C[0], C[1], 0); P(B[0], B[1], 0);
+  });
+  [prof, ...hl].forEach(r => { for (let i = 0; i < r.length; i++) { const a = r[i], b = r[(i + 1) % r.length]; P(a[0], a[1], 0); P(b[0], b[1], 0); P(b[0], b[1], h); P(a[0], a[1], 0); P(b[0], b[1], h); P(a[0], a[1], h); } });
+}
+function build3D() {
+  V3.dirty = false;
+  if (!init3D()) { renderBimTable(); return; }
+  const t0 = performance.now(), S = state.S, root = V3.root;
+  root.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); });
+  root.clear(); V3.layers = {};
+  const css = getComputedStyle(document.documentElement);
+  V3.scene.background = new THREE.Color(css.getPropertyValue("--sheet").trim() || "#ffffff");
+  if (S.fail) { V3.model = null; renderBimTable(); render3D(); return; }
+  const M = Engine.buildBIM(S, state.site); V3.model = M;
+  const pts = state.site.pts, cx = pts.reduce((s, q) => s + q[0], 0) / pts.length, cy = pts.reduce((s, q) => s + q[1], 0) / pts.length;
+  V3.center = [cx, cy];
+  const buckets = {};
+  M.elements.forEach(el => { if (!el.solids || el.layer === "openings") return; const k = el.layer + "|" + el.style; (buckets[k] = buckets[k] || []).push(el); });
+  const clip = [V3.planes.plan, V3.planes.sec], cut = new THREE.Color(css.getPropertyValue("--envelope").trim() || "#c9463d").multiplyScalar(0.55);
+  const edgeLayers = new Set(["structure", "core", "facade", "interior", "vertical"]);
+  const edgeCol = new THREE.Color(css.getPropertyValue("--ink").trim() || "#1c2226");
+  Object.entries(buckets).forEach(([key, list]) => {
+    const [layer, style] = key.split("|"), stl = Engine.STYLES[style], pos = [];
+    list.forEach(el => el.solids.forEach(sol => pushSolid(sol, pos, cx, cy)));
+    const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals();
+    const col = new THREE.Color().setRGB(stl.rgb[0], stl.rgb[1], stl.rgb[2]);
+    const grp = V3.layers[layer] || (V3.layers[layer] = new THREE.Group());
+    if (stl.tr > 0) {
+      grp.add(new THREE.Mesh(g, new THREE.MeshLambertMaterial({color: col, transparent: true, opacity: 1 - stl.tr, side: THREE.DoubleSide, depthWrite: false, clippingPlanes: clip})));
+    } else {
+      grp.add(new THREE.Mesh(g, new THREE.MeshLambertMaterial({color: col, side: THREE.FrontSide, clippingPlanes: clip})));
+      // back faces only show through a cut: they read as the poché of the section
+      grp.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({color: cut, side: THREE.BackSide, clippingPlanes: clip, polygonOffset: true, polygonOffsetFactor: 6, polygonOffsetUnits: 6})));
+      if (edgeLayers.has(layer)) grp.add(new THREE.LineSegments(new THREE.EdgesGeometry(g, 30), new THREE.LineBasicMaterial({color: edgeCol, transparent: true, opacity: 0.28, clippingPlanes: clip})));
+    }
+  });
+  Object.entries(V3.layers).forEach(([k, grp]) => { grp.visible = V3.vis[k] !== false; root.add(grp); });
+  // extents for cameras and cuts
+  const zs = M.storeys, zMin = zs[0].elev - 0.5, zMax = zs[zs.length - 1].elev + 4.5;
+  V3.ext = {zMin, zMax, r: Math.max(...pts.map(q => Math.hypot(q[0] - cx, q[1] - cy)))};
+  const sel = $("#cutStorey"), prev = sel.value;
+  sel.innerHTML = zs.map((s, i) => `<option value="${i}">${esc(s.name)} (+${fmt(s.elev + 1.2, 2)} m)</option>`).join("");
+  const typical = zs.findIndex(s => s.kind === "tower");
+  sel.value = prev && +prev < zs.length ? prev : String(typical >= 0 ? typical + 1 : 0);
+  applyCuts();
+  if (!V3.framed) { frame3D(); V3.framed = true; }
+  if (V3.mode !== "3d") setMode(V3.mode, true);
+  resize3D(); render3D();
+  renderBimTable();
+  $("#v3status").textContent = `${fmt(M.elements.length)} elements on ${M.storeys.length} storeys · built in ${fmt(performance.now() - t0, 0)} ms`;
+}
+function frame3D() {
+  // stand on the prime-road side (outside, −n), a little off-axis along the frontage (+u)
+  const e = V3.ext, d = e.r * 2.4 + (e.zMax - e.zMin) * 0.7, u = state.S.fr.u, n = state.S.fr.n;
+  const vx = -n[0] * 0.8 + u[0] * 0.6, vy = -n[1] * 0.8 + u[1] * 0.6;
+  V3.persp.position.set(vx * d, (e.zMax - e.zMin) * 0.45, -vy * d);
+  V3.controls.target.set(0, (e.zMax + e.zMin) * 0.4, 0); V3.controls.update();
+}
+function secDir() {
+  const S = state.S, v = $("#secAxis").value === "u" ? S.fr.u : S.fr.n;
+  return new THREE.Vector3(v[0], 0, -v[1]);
+}
+function secRange(dir) {
+  const [cx, cy] = V3.center, ds = state.site.pts.map(q => dir.x * (q[0] - cx) + dir.z * (-(q[1] - cy)));
+  return [Math.min(...ds), Math.max(...ds)];
+}
+function applyCuts() {
+  if (!V3.ready || !V3.model) return;
+  const M = V3.model, si = +$("#cutStorey").value || 0, s = M.storeys[si];
+  const planOn = V3.mode === "plan" || (V3.mode === "3d" && $("#cutPlanOn").checked);
+  const secOn = V3.mode === "section" || (V3.mode === "3d" && $("#cutSecOn").checked);
+  V3.planes.plan.set(new THREE.Vector3(0, -1, 0), planOn ? s.elev + 1.2 : 1e6);
+  const dir = secDir(), [a, b] = secRange(dir), q = a + (b - a) * +$("#secPos").value, flip = $("#secFlip").checked;
+  V3.secQ = q;
+  if (!secOn) V3.planes.sec.set(dir, 1e6);
+  else if (flip) V3.planes.sec.set(dir.clone(), -q);
+  else V3.planes.sec.set(dir.clone().negate(), q);
+}
+function setMode(mode, keep) {
+  if (!V3.ready || !V3.model) { V3.mode = mode; return; }
+  V3.mode = mode;
+  ["3d", "plan", "section"].forEach(m => $("#m-" + m).setAttribute("aria-pressed", m === mode));
+  applyCuts();
+  const e = V3.ext, host = $("#viewer"), a = host.clientWidth / Math.max(1, host.clientHeight);
+  if (mode === "3d") {
+    V3.cam = V3.persp; V3.persp.up.set(0, 1, 0);
+    setControls(V3.persp, true);
+    if (!keep) frame3D(); else { V3.controls.target.set(0, (e.zMax + e.zMin) * 0.4, 0); V3.controls.update(); }
+  } else if (mode === "plan") {
+    const n = state.S.fr.n, s = V3.model.storeys[+$("#cutStorey").value || 0];
+    V3.orthoSize = e.r * 1.05 / Math.min(1, a);
+    V3.ortho.up.set(n[0], 0, -n[1]);
+    V3.ortho.position.set(0, s.elev + 400, 0); V3.ortho.zoom = keep && V3.lastMode === "plan" ? V3.ortho.zoom : 1;
+    V3.cam = V3.ortho; setControls(V3.ortho, false);
+    V3.controls.target.set(0, s.elev, 0); V3.ortho.lookAt(0, s.elev, 0); V3.controls.update();
+  } else {
+    const dir = secDir(), flip = $("#secFlip").checked, look = flip ? dir.clone().negate() : dir.clone(), zc = (e.zMax + e.zMin) / 2;
+    V3.orthoSize = Math.max((e.zMax - e.zMin) * 0.55, e.r * 1.05 / a);
+    V3.ortho.up.set(0, 1, 0);
+    const tgt = dir.clone().multiplyScalar(V3.secQ).setY(zc);
+    V3.ortho.position.copy(tgt).addScaledVector(look, 600); V3.ortho.zoom = keep && V3.lastMode === "section" ? V3.ortho.zoom : 1;
+    V3.cam = V3.ortho; setControls(V3.ortho, false);
+    V3.controls.target.copy(tgt); V3.ortho.lookAt(tgt); V3.controls.update();
+  }
+  V3.lastMode = mode;
+  resize3D(); render3D();
+}
+function renderBimTable() {
+  const M = V3.model || (state.S.fail ? null : Engine.buildBIM(state.S, state.site));
+  if (!M) { $("#bimTbl").innerHTML = ""; return; }
+  const rows = Object.entries(M.counts).sort((a, b) => b[1] - a[1]);
+  const pk = M.parking;
+  $("#bimTbl").innerHTML = `<table><thead><tr><th>IFC class</th><th>Count</th></tr></thead><tbody>${rows.map(([k, v]) => `<tr><td class="mono">${k}</td><td>${fmt(v)}</td></tr>`).join("")}</tbody></table>
+    <p class="small">Parking laid out: ${fmt(pk.car)} ${state.p.carSys === "stack" ? "stacked bays" : "bays"} holding ${fmt(pk.cars)} cars against ${fmt(pk.carsRequired)} needed in the basements, ${fmt(pk.tw)} two-wheeler places against ${fmt(pk.twRequired)}, ${fmt(pk.spare)} spare bays.${pk.cars < pk.carsRequired || pk.tw < pk.twRequired ? " The bay layout falls short of the area-based count. Add a basement level or switch to stacked parking." : ""}</p>`;
+}
+async function exportIFC() {
+  const S = state.S, msg = t => { $("#v3status").textContent = t; };
+  if (S.fail) { msg("There is no valid scheme to export."); return; }
+  if (!window.JSZip) { msg("The zip library did not load. Reload the page and try again."); return; }
+  msg("Writing IFC…");
+  await new Promise(r => setTimeout(r, 20));
+  const M = V3.model && !V3.dirty ? V3.model : Engine.buildBIM(S, state.site);
+  const base = (state.site.ref ? "Reference" : "Scheme") + `_G${S.fl.length - 1}_FSI${(S.FSI / S.A).toFixed(2)}`;
+  const text = Engine.writeIFC(M, {
+    seed: hashStr(JSON.stringify([state.p, state.site.pts, state.site.roles])), org: "ON-O Urbantech", author: "Tower Feasibility Engine", time: Date.now() / 1000,
+    project: state.site.ref ? "Reference project - G+29 commercial tower" : "Feasibility scheme", siteName: state.site.ref ? "Reference plot, Ahmedabad" : "Imported plot",
+    building: "Commercial tower", fileName: base + ".ifc",
+    schemeProps: {PlotArea: +S.A.toFixed(2), FSI: +(S.FSI / S.A).toFixed(3), FSIArea: +S.FSI.toFixed(2), CarpetArea: +S.carpet.toFixed(2), Height: +S.H.toFixed(2), Floors: `G+${S.fl.length - 1}`, Basements: S.park.nB, CarParksRequired: S.park.req, RefugeArea: +S.refuge.toFixed(2)},
+  });
+  const blob = await new JSZip().file(base + ".ifc", text).generateAsync({type: "blob", compression: "DEFLATE", compressionOptions: {level: 6}});
+  const size = `${fmt(text.length / 1048576, 1)} MB IFC, ${fmt(blob.size / 1048576, 1)} MB zipped`;
+  let dl = null;
+  try { dl = window.claude && typeof window.claude.use === "function" ? await window.claude.use("downloads") : null; } catch (e) { dl = null; }
+  if (dl) {
+    try { await dl.save({filename: base + "_ifc.zip", data: blob}); msg(`Saved ${base}_ifc.zip (${size}).`); }
+    catch (e) { msg(e && e.code === "declined" ? "Export cancelled." : e && e.code === "rate_limited" ? "A save prompt is already open." : "This view cannot save files."); }
+  } else if (!window.claude) {
+    // standalone hosting: hand over the .ifc itself, ready to open in Revit or ArchiCAD
+    const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], {type: "application/x-step"})); a.download = base + ".ifc"; document.body.appendChild(a); a.click(); a.remove();
+    msg(`Downloaded ${base}.ifc (${fmt(text.length / 1048576, 1)} MB).`);
+  } else msg("Saving files is not available in this view.");
+}
+
+try { if (localStorage.getItem("tfe-tour") === "hidden") $("#tour").hidden = true; } catch (e) {}
+$("#tourClose").addEventListener("click", () => { $("#tour").hidden = true; try { localStorage.setItem("tfe-tour", "hidden"); } catch (e) {} });
+
+buildControls();
+initExplore();
+regenerate();
+</script>
