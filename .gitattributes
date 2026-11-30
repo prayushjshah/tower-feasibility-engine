@@ -1,0 +1,11 @@
+# Normalise line endings in the repo; check out with the platform's default.
+* text=auto eol=lf
+
+# Generated sample models: keep as text but never diff or merge them line by line.
+*.ifc text -diff merge=binary linguist-generated
+*.dxf text -diff merge=binary linguist-generated
+site/** linguist-generated
+
+*.png binary
+*.jpg binary
+*.zip binary

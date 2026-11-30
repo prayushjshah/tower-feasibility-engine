@@ -1,0 +1,17 @@
+{
+  "name": "tower-feasibility-engine",
+  "version": "1.0.0",
+  "description": "Generative feasibility for commercial towers: plot boundary to compliant scheme, area statement and IFC4 BIM model in the browser.",
+  "private": true,
+  "license": "UNLICENSED",
+  "author": "ON-O Urbantech",
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "test": "node --test tests/engine.test.mjs",
+    "build": "python tools/build_site.py",
+    "serve": "python -m http.server 8080 --directory site",
+    "validate:ifc": "python tools/validate_ifc.py site/samples/reference_g29_tower.ifc"
+  }
+}

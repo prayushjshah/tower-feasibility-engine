@@ -1,0 +1,5 @@
+# Site build (tools/build_site.py)
+markdown>=3.5
+ezdxf>=1.1
+# Optional: IFC validation (tools/validate_ifc.py)
+ifcopenshell>=0.8
