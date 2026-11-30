@@ -1,0 +1,32 @@
+name: CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Engine golden tests
+        run: npm test
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install build and validation tools
+        run: pip install -r requirements.txt
+
+      - name: Build the site
+        run: python tools/build_site.py
+
+      - name: Validate the sample IFC (schema + geometry)
+        run: python tools/validate_ifc.py site/samples/reference_g29_tower.ifc
