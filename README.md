@@ -20,7 +20,6 @@ Everything runs in the browser. There is no server and no upload.
 | | |
 |---|---|
 | Live site (Netlify, team-protected) | https://tower-feasibility-engine.netlify.app |
-| GitHub Pages | `https://<user>.github.io/tower-feasibility-engine/` once Pages is enabled (see below) |
 | Current release | `v1.0.0` |
 
 ## What it does
@@ -58,7 +57,6 @@ docs/
 tools/
   build_site.py    builds ./site from src/ and docs/
   validate_ifc.py  schema + geometry validation of an IFC file (IfcOpenShell)
-  set_author.sh    one-time: replace the placeholder commit author before the first push
 tests/
   engine.test.mjs  golden tests: reference calibration, six plot shapes, determinism, IFC structure
 site/              GENERATED and committed: what GitHub Pages and Netlify serve
@@ -124,25 +122,6 @@ git merge --no-ff develop
 git tag v1.1.0
 git push origin main --tags
 ```
-
-## First push to GitHub
-
-1. Replace the placeholder author on all commits. Your noreply address is at github.com/settings/emails.
-
-   ```bash
-   sh tools/set_author.sh "Prayush Shah" "<id>+<username>@users.noreply.github.com"
-   ```
-
-2. Create an empty repository on GitHub (no README), then push:
-
-   ```bash
-   git remote add origin https://github.com/<username>/tower-feasibility-engine.git
-   git push -u origin main develop --tags
-   ```
-
-3. In the repository go to Settings › Pages › Build and deployment, and set Source to **GitHub Actions**. The next push to `main`, or a manual run of "Deploy site to GitHub Pages", publishes the site.
-
-For Netlify, import the repository in Netlify. `netlify.toml` already points it at `site/`.
 
 ## Licence
 
