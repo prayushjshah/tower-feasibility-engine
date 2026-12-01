@@ -2,6 +2,12 @@
 
 Generative feasibility for commercial towers. Load a plot, set the planning rules, and the engine generates a compliant podium-and-tower scheme. Its output:
 
+<!-- demo-gif:start -->
+<p align="center">
+  <img src="docs/demo.gif" alt="Tower Feasibility Engine: loading a DXF plot, changing margins and FSI regenerates the podium-and-tower BIM model and KPIs, ending on the section and floor-wise area schedule" width="100%">
+</p>
+<!-- demo-gif:end -->
+
 - a floor-wise area statement,
 - refuge floors,
 - parking,
