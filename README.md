@@ -15,7 +15,7 @@ Generative feasibility for commercial towers. Load a plot, set the planning rule
 
 Everything runs in the browser. There is no server and no upload.
 
-**ON·O Urbantech, Ahmedabad.** The engine was reverse-engineered from a completed G+29 feasibility study. Client and plot names are withheld throughout.
+**ONÈO Urbantech, Ahmedabad.** The engine was reverse-engineered from a completed G+29 feasibility study. Client and plot names are withheld throughout.
 
 | | |
 |---|---|
@@ -125,4 +125,4 @@ git push origin main --tags
 
 ## Licence
 
-No licence is granted: all rights reserved, ON·O Urbantech. Add a `LICENSE` file before making the repository public if you want others to reuse the code.
+No licence is granted: all rights reserved, ONÈO Urbantech. Add a `LICENSE` file before making the repository public if you want others to reuse the code.

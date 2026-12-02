@@ -1,5 +1,5 @@
 # Parametric Commercial-Building Generator
-### Reverse-engineered from *a completed G+29 feasibility study* (ON·O Urbantech, 13 Aug 2026)
+### Reverse-engineered from *a completed G+29 feasibility study* (ONÈO Urbantech, 13 Aug 2026)
 
 Source: the reference study, 38 slides. All drawings are raster images, so every dimension below was read off the plans and cross-checked against the area tables in the reference study's text layer.
 

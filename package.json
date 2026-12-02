@@ -4,7 +4,7 @@
   "description": "Generative feasibility for commercial towers: plot boundary to compliant scheme, area statement and IFC4 BIM model in the browser.",
   "private": true,
   "license": "UNLICENSED",
-  "author": "ON-O Urbantech",
+  "author": "ONÈO Urbantech",
   "engines": {
     "node": ">=18"
   },
